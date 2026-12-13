@@ -1,0 +1,6 @@
+:root { font-family: system-ui, sans-serif; color: #17202a; background: #fff; }
+body { max-width: 70rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+section { margin: 2rem 0; }
+#global-status { border-left: 3px solid #44546a; padding-left: 1rem; }
+[data-kind="error"] { color: #972929; }
+@media (max-width: 40rem) { body { margin: 1rem auto; } }

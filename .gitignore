@@ -19,3 +19,14 @@ coverage/
 Thumbs.db
 ~$*
 *.log
+
+# Local SQLite files and test artifacts
+instance/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.pytest_cache/
+.coverage
+htmlcov/

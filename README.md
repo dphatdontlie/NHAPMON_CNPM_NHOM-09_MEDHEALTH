@@ -1,50 +1,77 @@
-# MedHealth
+# MedHealth · Nền tảng phát triển nhóm 09
 
-Hệ thống hỗ trợ đặt lịch khám, quản lý hồ sơ khám và nhắc nhở chăm sóc sức khỏe, tiếp tục phát triển từ định hướng MedHealth 2024–2025 để phục vụ học phần Nhập môn Công nghệ phần mềm.
+Khung Web Flask + SQLite cho học phần Nhập môn Công nghệ phần mềm. Đây là bản nền để 5 thành viên tiếp tục phát triển, chưa phải ứng dụng đặt khám hoàn chỉnh.
 
-## Trạng thái
+## Đã có và còn thiếu
 
-Repository đang chuẩn bị tài liệu Sprint 0. Các tài liệu thiết kế là bản đề xuất ngày 25/11/2026, cần nhóm review. Hiện chưa có mã ứng dụng, stack được xác nhận hoặc kết quả kiểm thử chức năng. Sprint 1 bắt đầu phát triển tính năng.
+Đã có app factory, SQLite schema/transaction helper, seed dữ liệu giả, health API, HTML roots/JS exports, xử lý lỗi JSON, fixtures và kiểm thử nền. Tài khoản, bác sĩ, đặt/hủy lịch và UI nghiệp vụ đang là **placeholder trả 501 NOT_IMPLEMENTED**. Không tạo tài khoản/mật khẩu mẫu hay dữ liệu bệnh nhân thật.
 
-## Nhóm thực hiện
+## Chạy trên Windows
 
-| Thành viên | Đầu việc Sprint 0 | Ticket |
-| --- | --- | --- |
-| Phát Đăng Nguyễn | Review backlog, chốt phạm vi, điều phối | [SCRUM-53](https://medhealth-app.atlassian.net/browse/SCRUM-53) |
-| Thái Trương | Yêu cầu và use case | [SCRUM-15](https://medhealth-app.atlassian.net/browse/SCRUM-15) |
-| Nguyễn Hữu Huy | Kiến trúc, dữ liệu, API | [SCRUM-16](https://medhealth-app.atlassian.net/browse/SCRUM-16) |
-| Trần Đức Hoàng Hải | GitHub và môi trường | [SCRUM-17](https://medhealth-app.atlassian.net/browse/SCRUM-17) |
-| Diễm Hương Hoàng Thị | Wireframe và test case | [SCRUM-54](https://medhealth-app.atlassian.net/browse/SCRUM-54) |
-
-## Tài liệu
-
-- [Bắt đầu và chia file cho từng người](docs/team-handoff.md).
-- [Review Product Backlog](docs/backlog-review.md).
-- [Yêu cầu và use case](docs/requirements.md).
-- [Kiến trúc và dữ liệu](docs/architecture.md).
-- [Kế hoạch API](docs/api-plan.md).
-- [Quyết định kiến trúc đề xuất](docs/decisions/0001-architecture.md).
-- [Hướng dẫn clone và setup](docs/setup.md).
-- [Sơ đồ chỉnh sửa được](docs/diagrams/README.md).
-- [Phác thảo giao diện](docs/wireframes/README.md).
-- [Test case](docs/test-cases.md), [bảng Excel](docs/test-cases.xlsx).
-- [Quy trình đóng góp](CONTRIBUTING.md).
-
-## Clone repository
+Đã kiểm chứng bằng Python 3.14.1 trên Windows. Project dùng Python 3.12+; các phiên bản/máy khác cần tự chạy test. SQLite đi kèm Python; không cần server CSDL riêng hoặc Node.js/npm.
 
 ```powershell
-git clone https://github.com/dphatdontlie/CNPM.git
-cd CNPM
+git clone --branch codex/foundation https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH.git MedHealth-Feature
+cd MedHealth-Feature
+python --version
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m flask --app medhealth:create_app init-db
+.\.venv\Scripts\python.exe -m flask --app medhealth:create_app seed-demo
+.\.venv\Scripts\python.exe -m flask --app medhealth:create_app run --host 127.0.0.1 --port 5000
 ```
 
-Mở thư mục bằng VS Code > File > Open Folder. Nếu đã có bản clone, dùng thư mục đó thay vì clone vào bên trong nó.
+Clone nhánh chỉ dùng khi đã push; sau khi nền được merge thì clone main. Nếu folder đã tồn tại, kiểm tra hoặc chọn folder khác, không xóa bài cũ. Máy có nhiều Python: kiểm tra `py --list`, có thể dùng `py -3.14 -m venv .venv` theo phiên bản thực đã cài. Các lệnh sau luôn dùng python.exe trong .venv, không cần activate/đổi ExecutionPolicy.
 
-## Chạy ứng dụng
+Mở **http://127.0.0.1:5000**. Health: **http://127.0.0.1:5000/api/v1/health**. Dừng server bằng Ctrl+C. Server này chỉ để phát triển local, chưa deploy public.
 
-Chưa áp dụng vì repository chưa có mã ứng dụng. Sau khi nhóm chốt công nghệ, Hải bổ sung project mẫu và cập nhật [hướng dẫn setup](docs/setup.md) với phiên bản công cụ, lệnh cài, lệnh chạy và địa chỉ truy cập đã kiểm chứng. Không tự dùng lệnh npm khi chưa có project tương ứng.
+## Dữ liệu demo
 
-## Phạm vi đề xuất
+- DB mặc định `instance/medhealth.sqlite` không commit Git.
+- `init-db` từ chối nếu file tồn tại, không drop/reset khi khởi động app.
+- `seed-demo`: 3 chuyên khoa, 6 bác sĩ DEMO, 36 slot trong 3 ngày tương lai theo Asia/Bangkok, lưu UTC; có slot capacity=1 để test sau này.
+- Seed lại cùng ngày không nhân đôi; sang ngày khác bổ sung cửa sổ tương lai. Giữ user/lịch và capacity/trạng thái đã có.
+- Schema chưa tự chống overbooking giữa nhiều user; module Đăng phải kiểm tra capacity trong transaction.
+- Test dùng DB tmp riêng, không xóa/reset DB demo.
 
-Ưu tiên Website với tài khoản, bác sĩ, lịch hẹn và hồ sơ khám. Nhắc nhở, Mobile và Desktop được lên kế hoạch theo năng lực, yêu cầu học phần và kết quả review. Chỉ dùng dữ liệu giả lập khi phát triển và demo.
+## Cấu hình
 
-Theo dõi công việc trên [Jira MedHealth](https://medhealth-app.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog). Jira giữ phân công, điểm và trạng thái công việc sau khi nhóm điều chỉnh.
+App đọc biến môi trường, **không tự load `.env`**. `.env.example` là hướng dẫn, không cần secret/cloud key để chạy nền.
+
+```powershell
+$env:MEDHEALTH_DATABASE = 'C:\duong-dan-rieng\demo.sqlite'
+```
+
+Đặt trước init/seed/run nếu dùng DB khác. `MEDHEALTH_COOKIE_SECURE=1` dành cho HTTPS, 0 cho local HTTP. Cookie config là interface chờ Thái triển khai, hiện chưa có phiên thật. Không commit DB/token/mật khẩu.
+
+## Kiểm thử
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip check
+```
+
+Fixtures: app/client/DB riêng và seeded_app. `write_transaction()` mở BEGIN IMMEDIATE, commit/rollback rõ, không transaction lồng nhau. Không chia sẻ connection giữa thread.
+
+**Khi thay placeholder:** 12 ca trong `test_feature_stubs_explicitly_return_501_without_side_effect` chỉ kiểm chứng nền. Thành viên loại URL của module mình khỏi bảng test placeholder và thay bằng test tính năng thật; không xóa health/schema/seed/transaction tests. Khi hết placeholder, bỏ riêng test placeholder. Không báo success giả để suite xanh.
+
+## Ai làm tiếp?
+
+| Người | Phần sở hữu | Nhánh tính năng |
+| --- | --- | --- |
+| Hải | Factory/config/db/schema/CLI/main.js, môi trường | Nhánh kiểm chứng/cải thiện nền |
+| Thái | auth.py, auth.js, test_auth.py | feature/thai-auth |
+| Huy | directory.py, directory.js, test_directory.py | feature/huy-directory |
+| Đăng | appointments.py, booking.js, test_appointments.py | feature/dang-booking |
+| Hương | index.html, app.css, ui.js, browser tests | feature/huong-ui |
+
+Scaffold được chuẩn bị bằng AI hỗ trợ trên nhánh chung, không tạo commit giả dưới tên từng thành viên. Hải vẫn tự kiểm chứng/cải thiện môi trường; mỗi người tự làm và commit module bằng danh tính mình.
+
+- [Bắt đầu và prompt bàn giao](docs/FOUNDATION-HANDOFF.md).
+- [Kế hoạch 5 người](docs/huong-dan-phat-trien/README.md), [hợp đồng chung](docs/huong-dan-phat-trien/hop-dong-chung.md).
+- [Báo cáo kiểm chứng nền](docs/verification/foundation.md).
+- [Yêu cầu](docs/requirements.md), [kiến trúc dài hạn](docs/architecture.md), [API dài hạn](docs/api-plan.md).
+
+P0 rút gọn thành bệnh nhân và lịch confirmed/cancelled. Tài liệu cũ là định hướng dài hạn; dùng hợp đồng P0 cho code và ghi rõ phần thu hẹp. Chưa hoàn thành bệnh án/đổi lịch/phân quyền nhiều vai trò.
+
+Repo chuẩn: https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH. Jira: https://medhealth-app.atlassian.net, SCRUM, board 1. Đọc AGENTS.md trước thao tác remote.
