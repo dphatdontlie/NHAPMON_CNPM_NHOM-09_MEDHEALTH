@@ -201,8 +201,6 @@ def test_health_home_and_frontend_assets(client):
     ('post', '/api/v1/auth/register'), ('post', '/api/v1/auth/login'), ('post', '/api/v1/auth/logout'),
     ('get', '/api/v1/specialties'), ('get', '/api/v1/doctors'),
     ('get', '/api/v1/doctors/1'), ('get', '/api/v1/doctors/1/slots'),
-    ('post', '/api/v1/appointments'), ('get', '/api/v1/appointments/mine'),
-    ('post', '/api/v1/appointments/1/cancel'),
 ])
 def test_feature_stubs_explicitly_return_501_without_side_effect(client, app, method, url):
     response = getattr(client, method)(url)
