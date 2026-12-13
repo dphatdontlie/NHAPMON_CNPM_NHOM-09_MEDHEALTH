@@ -21,6 +21,8 @@ Ngày thực hiện: 13/12/2026. Phạm vi: scaffold, SQLite, placeholders và t
 | CLI seed-demo lại cùng ngày | 0 slot mới, không nhân đôi |
 | git diff --check | Không lỗi whitespace; Git có cảnh báo chuyển LF/CRLF theo cấu hình máy |
 
+Đã clone lại commit code `de74fff` vào thư mục tạm sạch, tạo venv mới và cài từ requirements-dev.txt. Kết quả: **26 passed in 2.19s**, init-db thành công, seed-demo tạo 36 slot. Đây là kiểm tra clone trên cùng máy, không thay cho xác nhận trên máy của các thành viên khác.
+
 Lần chạy CLI ban đầu gặp lỗi encode tiếng Việt do console Windows cp1252. Đã chuyển thông báo CLI sang ASCII, chạy lại seed và pytest thành công. Nội dung API/UI vẫn hiển thị tiếng Việt qua UTF-8.
 
 ## Test nền bao phủ gì?
