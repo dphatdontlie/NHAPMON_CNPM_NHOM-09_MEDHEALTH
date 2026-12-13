@@ -1,6 +1,6 @@
 # Kế hoạch giao việc phát triển MedHealth trước vấn đáp 15/12/2026
 
-> Đã bổ sung scaffold dùng chung trên nhánh codex/foundation. Đọc [bàn giao nền](../FOUNDATION-HANDOFF.md) và README ở root trước; Hải kiểm chứng/cải thiện nền hiện có, không tạo app thứ hai. Các module tính năng vẫn chờ từng thành viên triển khai.
+> Đã bổ sung scaffold dùng chung trên main theo yêu cầu nhóm trưởng. Đọc [bàn giao nền](../FOUNDATION-HANDOFF.md) và README ở root trước; Hải kiểm chứng/cải thiện nền hiện có, không tạo app thứ hai. Các module tính năng vẫn chờ từng thành viên triển khai.
 
 Lập ngày 13/12/2026. Thầy cho phép dùng AI Agent. Mục tiêu của bộ này là để **5 thành viên tự dùng Agent tạo code, chạy kiểm tra và commit phần của mình**, trước ngày vấn đáp. Người soạn chỉ chuẩn bị hướng dẫn; bộ file này không chứa ứng dụng đã triển khai.
 

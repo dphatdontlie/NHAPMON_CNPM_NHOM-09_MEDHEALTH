@@ -11,7 +11,7 @@ Khung Web Flask + SQLite cho học phần Nhập môn Công nghệ phần mềm.
 Đã kiểm chứng bằng Python 3.14.1 trên Windows. Project dùng Python 3.12+; các phiên bản/máy khác cần tự chạy test. SQLite đi kèm Python; không cần server CSDL riêng hoặc Node.js/npm.
 
 ```powershell
-git clone --branch codex/foundation https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH.git MedHealth-Feature
+git clone https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH.git MedHealth-Feature
 cd MedHealth-Feature
 python --version
 python -m venv .venv
@@ -21,7 +21,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m flask --app medhealth:create_app run --host 127.0.0.1 --port 5000
 ```
 
-Clone nhánh chỉ dùng khi đã push; sau khi nền được merge thì clone main. Nếu folder đã tồn tại, kiểm tra hoặc chọn folder khác, không xóa bài cũ. Máy có nhiều Python: kiểm tra `py --list`, có thể dùng `py -3.14 -m venv .venv` theo phiên bản thực đã cài. Các lệnh sau luôn dùng python.exe trong .venv, không cần activate/đổi ExecutionPolicy.
+Phần nền đã được đưa vào main theo yêu cầu nhóm trưởng. Nếu folder đã tồn tại, kiểm tra hoặc chọn folder khác, không xóa bài cũ. Máy có nhiều Python: kiểm tra `py --list`, có thể dùng `py -3.14 -m venv .venv` theo phiên bản thực đã cài. Các lệnh sau luôn dùng python.exe trong .venv, không cần activate/đổi ExecutionPolicy.
 
 Mở **http://127.0.0.1:5000**. Health: **http://127.0.0.1:5000/api/v1/health**. Dừng server bằng Ctrl+C. Server này chỉ để phát triển local, chưa deploy public.
 

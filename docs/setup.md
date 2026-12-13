@@ -1,6 +1,6 @@
 # Clone và chuẩn bị môi trường MedHealth
 
-> Phần dưới là ghi nhận chuẩn bị Sprint 0 trước khi có scaffold. Từ nhánh codex/foundation, dùng [README hiện tại](../README.md) để clone/cài/chạy Flask + SQLite và [bàn giao nền](FOUNDATION-HANDOFF.md) để chia việc. Bảng 5 máy dưới đây vẫn cần từng thành viên xác nhận, không tự coi là đã chạy app.
+> Phần dưới là ghi nhận chuẩn bị Sprint 0 trước khi có scaffold. Phần nền hiện nằm trên main; dùng [README hiện tại](../README.md) để clone/cài/chạy Flask + SQLite và [bàn giao nền](FOUNDATION-HANDOFF.md) để chia việc. Bảng 5 máy dưới đây vẫn cần từng thành viên xác nhận, không tự coi là đã chạy app.
 
 Phụ trách: Trần Đức Hoàng Hải. Ticket: [SCRUM-17](https://medhealth-app.atlassian.net/browse/SCRUM-17).
 

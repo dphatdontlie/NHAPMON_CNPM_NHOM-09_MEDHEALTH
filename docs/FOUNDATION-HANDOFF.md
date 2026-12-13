@@ -4,7 +4,7 @@ Nền được AI hỗ trợ chuẩn bị; không phải code tính năng do 5 t
 
 ## Lấy cùng phiên bản
 
-Đăng review nhánh codex/foundation và merge vào main khi nhóm chấp nhận. Các thành viên tạo nhánh tính năng từ SHA nền đã merge, không từ main cũ chỉ có tài liệu. Có thể clone nhánh nền để thử trước merge, nhưng ghi rõ nhánh/SHA đang thử.
+Phần nền đã được đưa vào main theo yêu cầu của Đăng. Mọi người clone repo mặc định hoặc cập nhật main trên working tree sạch để lấy nền hiện tại, không bắt đầu từ main cũ chỉ có tài liệu. Ghi rõ SHA đang dùng khi báo cáo kiểm tra.
 
 ## Interface đã có
 
