@@ -1,6 +1,6 @@
 # Lộ trình MedHealth và tiến độ theo thành viên
 
-Đối chiếu ngày 25/12/2026 với [backlog Jira](https://medhealth-app.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog) và [GitHub Issues](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/issues). Bảng bên dưới dùng trường Assignee hiện tại của Jira và chứa 44 ticket trong Sprint 0–6. Trạng thái Jira lúc kiểm tra có SCRUM-53 Done, SCRUM-15/16/17/54/6 In Progress. Các mục khác trong bảng là Product Backlog. Cột bằng chứng mô tả mã và kiểm thử local, không thay cho trạng thái Jira, review hoặc nghiệm thu.
+Đối chiếu ngày 25/12/2026 với [backlog Jira](https://medhealth-app.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog) và [GitHub Issues](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/issues). Bảng bên dưới dùng trường Assignee hiện tại của Jira và chứa 44 ticket trong Sprint 0–6. Sau cập nhật, Jira hiển thị 43 ticket In Progress và SCRUM-53 Done. Phiên Jira của nhóm trưởng đã chuyển 38 ticket có bằng chứng triển khai hoặc kiểm thử local sang In Progress. Cột bằng chứng mô tả mã và kiểm thử local, còn review và nghiệm thu của nhóm được xác nhận riêng.
 
 | Thành viên | Tài khoản GitHub | Nhánh làm việc theo ticket |
 | --- | --- | --- |

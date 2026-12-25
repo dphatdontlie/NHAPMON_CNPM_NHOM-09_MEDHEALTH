@@ -7,6 +7,12 @@ Bản demo học phần dùng Flask, SQLite và một API cho Web, Mobile PWA c�
 - [Kịch bản demo](docs/demo-walkthrough.md)
 - [Thiết kế gốc](docs/architecture.md) và [hợp đồng API dự kiến](docs/api-plan.md)
 
+## Mở nhanh bản demo trên Windows
+
+Giải nén toàn bộ bản source rồi chạy `Start-MedHealth.cmd`. Lần đầu cần Python 3.11 trở lên và kết nối để cài thư viện. Script tạo riêng cơ sở dữ liệu mẫu, mở Web bằng trình duyệt mặc định và in địa chỉ cho Mobile và Desktop. Giữ cửa sổ terminal mở trong lúc sử dụng.
+
+Mở `instance/submission-demo-credentials.json` để xem mật khẩu ngẫu nhiên và bốn tài khoản demo. Bản nộp chỉ cần gói source. Thông tin đăng nhập và dữ liệu tạo trên máy nằm trong thư mục `instance` của máy đó.
+
 ## Chạy trên Windows
 
 Mở terminal trong thư mục checkout của bản demo hoặc giải nén bản source. Dùng Python 3.11 trở lên.
