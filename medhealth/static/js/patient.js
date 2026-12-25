@@ -147,6 +147,7 @@ export function initPatientTools() {
 
   async function open(name) {
     const request = ++revision;
+    for (const control of controls) control.setAttribute('aria-pressed', String(control.textContent === name));
     const content = node('div');
     result.replaceChildren(announce('Đang tải…'));
     try {
@@ -157,11 +158,11 @@ export function initPatientTools() {
     }
   }
 
-  document.getElementById('patient-tool-nav').append(...Object.keys(panels).map(
-    (name) => button(name, () => void open(name)),
-  ));
+  const controls = Object.keys(panels).map((name) => button(name, () => void open(name)));
+  document.getElementById('patient-tool-nav').append(...controls);
   function sync() {
     ++revision;
+    for (const control of controls) control.setAttribute('aria-pressed', 'false');
     result.replaceChildren();
     element.hidden = getCurrentUser()?.role !== 'patient' || document.body.dataset.surface === 'desktop';
   }
