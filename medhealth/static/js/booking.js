@@ -50,6 +50,22 @@ function renderBooking() {
     return;
   }
   const form = element('form');
+  if (state.reschedule) {
+    const confirm = element('button', 'Xác nhận đổi lịch', 'button-primary');
+    confirm.disabled = state.submitting;
+    confirm.addEventListener('click', () => void submitReschedule());
+    const back = element('button', 'Giữ lịch cũ', 'button-secondary');
+    back.disabled = state.submitting;
+    back.addEventListener('click', () => {
+      state.reschedule = null;
+      state.selection = null;
+      state.pendingMove = null;
+      state.bookingMessage = '';
+      renderBooking();
+    });
+    bookingRoot.append(element('p', 'Đổi lịch ' + state.reschedule.code), confirm, back);
+    return;
+  }
   const label = element('label', 'Lý do khám (1–500 ký tự)');
   label.htmlFor = 'booking-reason';
   const reason = element('textarea', undefined, 'form-field');
@@ -127,6 +143,41 @@ async function submitBooking(event) {
   }
 }
 
+async function submitReschedule() {
+  const appointment = state.reschedule;
+  const slotId = state.selection?.slot.id;
+  if (!appointment || !slotId || state.submitting) return;
+  if (state.pendingMove?.slotId !== slotId) state.pendingMove = { slotId, key: requestKey() };
+  const epoch = state.epoch;
+  state.submitting = true;
+  renderBooking();
+  try {
+    await apiFetch(`/appointments/${appointment.id}/reschedule`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': state.pendingMove.key },
+      body: JSON.stringify({ slot_id: slotId, version: appointment.version }),
+    });
+    if (state.epoch !== epoch) return;
+    state.reschedule = state.pendingMove = state.selection = null;
+    state.bookingError = false;
+    state.bookingMessage = 'Đã đổi lịch ' + appointment.code + '.';
+    emitChanged(slotId);
+  } catch (error) {
+    if (state.epoch !== epoch) return;
+    state.bookingError = true;
+    state.bookingMessage = error.message;
+    if (error.code === 'VERSION_CONFLICT') {
+      state.reschedule = state.pendingMove = state.selection = null;
+      void loadMine();
+    }
+  } finally {
+    if (state.epoch === epoch) {
+      state.submitting = false;
+      renderBooking();
+    }
+  }
+}
+
 function emitChanged(slotId) {
   window.dispatchEvent(new CustomEvent('medhealth:appointments-changed', { detail: { slot_id: slotId } }));
 }
@@ -192,7 +243,18 @@ function renderMine() {
           renderMine();
           appointmentsRoot.querySelector(`[data-confirm-id="${appointment.id}"]`)?.focus();
         });
-        card.append(cancel);
+        const move = element('button', 'Đổi lịch', 'button-secondary');
+        move.type = 'button';
+        move.addEventListener('click', () => {
+          state.reschedule = appointment;
+          state.selection = null;
+          state.pendingMove = null;
+          state.bookingError = false;
+          state.bookingMessage = 'Chọn khung giờ mới cho lịch ' + appointment.code + '.';
+          renderBooking();
+          document.getElementById('directory-heading')?.focus();
+        });
+        card.append(cancel, move);
       }
     }
     appointmentsRoot.append(card);
@@ -292,6 +354,8 @@ export async function initBooking() {
     state.loading = false;
     state.confirming = null;
     state.cancelling = null;
+    state.reschedule = null;
+    state.pendingMove = null;
     state.bookingMessage = '';
     state.listMessage = '';
     state.listError = false;

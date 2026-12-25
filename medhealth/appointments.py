@@ -7,10 +7,11 @@ from uuid import uuid4
 from flask import Blueprint, jsonify, request
 
 from . import auth
-from .access import require_role
+from .access import audit, require_role
 from .db import get_db, write_transaction
 from .errors import APIError
 from .time_utils import utc_text
+from .validation import body_fields, integer, version_conflict
 
 appointments_bp = Blueprint('appointments', __name__, url_prefix='/api/v1/appointments')
 
@@ -31,6 +32,8 @@ APPOINTMENT_SELECT = f'''
 
 
 def _appointment(connection, appointment_id, user_id):
+    if appointment_id > 2**63 - 1:
+        raise APIError(404, 'APPOINTMENT_NOT_FOUND', 'Không tìm thấy lịch hẹn.')
     row = connection.execute(
         APPOINTMENT_SELECT + ' WHERE a.id = ? AND a.user_id = ?',
         (appointment_id, user_id),
@@ -80,6 +83,29 @@ def _booking_input():
     return slot_id, reason, key, hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
 
+def _assert_available(connection, slot_id, user_id, now):
+    slot = connection.execute('''
+        SELECT s.*, d.is_active AS doctor_active FROM slots AS s
+        JOIN doctors AS d ON d.id = s.doctor_id WHERE s.id = ?
+    ''', (slot_id,)).fetchone()
+    if slot is None:
+        raise APIError(404, 'SLOT_NOT_FOUND', 'Không tìm thấy khung giờ.')
+    if not slot['is_active'] or not slot['doctor_active'] or _has_started(slot['start_at'], now):
+        raise APIError(409, 'SLOT_UNAVAILABLE', 'Khung giờ không còn nhận đặt khám.')
+    duplicate = connection.execute(
+        "SELECT id FROM appointments WHERE user_id = ? AND slot_id = ? AND status = 'confirmed'",
+        (user_id, slot_id),
+    ).fetchone()
+    if duplicate is not None:
+        raise APIError(409, 'ALREADY_BOOKED', 'Bạn đã có lịch ở khung giờ này. Hãy xem Lịch của tôi.')
+    occupied = connection.execute(
+        "SELECT count(*) FROM appointments WHERE slot_id = ? AND status = 'confirmed'", (slot_id,),
+    ).fetchone()[0]
+    if occupied >= slot['capacity']:
+        raise APIError(409, 'SLOT_FULL', 'Khung giờ vừa hết chỗ. Vui lòng chọn khung khác.')
+
+
+
 @appointments_bp.post('')
 def create_appointment():
     user_id, _ = require_role('patient')
@@ -95,26 +121,8 @@ def create_appointment():
                 raise APIError(409, 'IDEMPOTENCY_CONFLICT', 'Mã yêu cầu đã được dùng cho thông tin khác.')
             return jsonify(data={'appointment': _appointment(connection, previous['appointment_id'], user_id)}), 200
 
-        slot = connection.execute('''
-            SELECT s.*, d.is_active AS doctor_active FROM slots AS s
-            JOIN doctors AS d ON d.id = s.doctor_id WHERE s.id = ?
-        ''', (slot_id,)).fetchone()
-        if slot is None:
-            raise APIError(404, 'SLOT_NOT_FOUND', 'Không tìm thấy khung giờ.')
         now = datetime.now(timezone.utc)
-        if not slot['is_active'] or not slot['doctor_active'] or _has_started(slot['start_at'], now):
-            raise APIError(409, 'SLOT_UNAVAILABLE', 'Khung giờ không còn nhận đặt khám.')
-        duplicate = connection.execute(
-            "SELECT id FROM appointments WHERE user_id = ? AND slot_id = ? AND status = 'confirmed'",
-            (user_id, slot_id),
-        ).fetchone()
-        if duplicate is not None:
-            raise APIError(409, 'ALREADY_BOOKED', 'Bạn đã có lịch ở khung giờ này. Hãy xem Lịch của tôi.')
-        occupied = connection.execute(
-            "SELECT count(*) FROM appointments WHERE slot_id = ? AND status = 'confirmed'", (slot_id,),
-        ).fetchone()[0]
-        if occupied >= slot['capacity']:
-            raise APIError(409, 'SLOT_FULL', 'Khung giờ vừa hết chỗ. Vui lòng chọn khung khác.')
+        _assert_available(connection, slot_id, user_id, now)
 
         created_at = utc_text(now)
         cursor = connection.execute('''
@@ -185,4 +193,49 @@ def cancel_appointment(appointment_id):
         connection.execute("UPDATE appointments SET status = 'cancelled', workflow_status = NULL, version = version + 1, cancelled_at = ? WHERE id = ? AND user_id = ?",
                            (utc_text(now), appointment_id, user['id']))
         result = _appointment(connection, appointment_id, user['id'])
+    return jsonify(data={'appointment': result})
+
+
+@appointments_bp.get('/<int:appointment_id>')
+def appointment_detail(appointment_id):
+    user_id, _ = require_role('patient')
+    return jsonify(data={'appointment': _appointment(get_db(), appointment_id, user_id)})
+
+
+@appointments_bp.post('/<int:appointment_id>/reschedule')
+def reschedule(appointment_id):
+    user_id, _ = require_role('patient')
+    auth.require_csrf()
+    body = body_fields('slot_id', 'version')
+    slot_id = integer(body.get('slot_id'), 'slot_id')
+    version = integer(body.get('version'), 'version')
+    key = request.headers.get('Idempotency-Key', '')
+    if not re.fullmatch(r'[A-Za-z0-9._:-]{1,128}', key):
+        raise APIError(400, 'VALIDATION_ERROR', 'Cần mã yêu cầu đổi lịch hợp lệ.')
+    with write_transaction() as connection:
+        current = _appointment(connection, appointment_id, user_id)
+        previous = connection.execute(
+            'SELECT appointment_id, slot_id, version FROM reschedule_requests WHERE user_id = ? AND request_key = ?',
+            (user_id, key),
+        ).fetchone()
+        if previous is not None:
+            if tuple(previous) != (appointment_id, slot_id, version):
+                raise APIError(409, 'IDEMPOTENCY_CONFLICT', 'Mã yêu cầu đã dùng cho thông tin khác.')
+            return jsonify(data={'appointment': current})
+        if current['version'] != version:
+            raise version_conflict()
+        now = datetime.now(timezone.utc)
+        if current['status'] not in ('pending', 'confirmed') or _has_started(current['start_at'], now):
+            raise APIError(409, 'RESCHEDULE_NOT_ALLOWED', 'Lịch hiện tại không còn được phép đổi.')
+        if current['slot_id'] == slot_id:
+            raise APIError(409, 'SAME_SLOT', 'Chọn khung giờ khác với lịch hiện tại.')
+        _assert_available(connection, slot_id, user_id, now)
+        connection.execute(
+            "UPDATE appointments SET slot_id = ?, workflow_status = 'pending', version = version + 1 WHERE id = ?",
+            (slot_id, appointment_id),
+        )
+        connection.execute('INSERT INTO reschedule_requests VALUES (?, ?, ?, ?, ?)',
+                           (user_id, key, appointment_id, slot_id, version))
+        audit(connection, user_id, 'appointment.rescheduled', 'appointment', appointment_id)
+        result = _appointment(connection, appointment_id, user_id)
     return jsonify(data={'appointment': result})
