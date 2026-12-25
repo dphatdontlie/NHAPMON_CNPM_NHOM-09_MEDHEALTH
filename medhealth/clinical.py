@@ -111,3 +111,19 @@ def reject(appointment_id):
 @clinical_bp.post('/appointments/<int:appointment_id>/check-in')
 def check_in(appointment_id):
     return transition(appointment_id, 'check-in', 'reception', 'confirmed', 'checked_in')
+
+
+@clinical_bp.get('/doctor/appointments')
+def doctor_queue():
+    _, doctor_id = require_role('doctor')
+    return staff_appointments(doctor_id)
+
+
+@clinical_bp.post('/appointments/<int:appointment_id>/start')
+def start(appointment_id):
+    return transition(appointment_id, 'start', 'doctor', 'checked_in', 'in_progress')
+
+
+@clinical_bp.post('/appointments/<int:appointment_id>/complete')
+def complete(appointment_id):
+    return transition(appointment_id, 'complete', 'doctor', 'in_progress', 'completed')
