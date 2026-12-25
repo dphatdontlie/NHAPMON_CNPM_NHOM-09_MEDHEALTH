@@ -31,9 +31,16 @@ def appointment_changed(connection, appointment_id, action):
         'checked_in': 'Đã tiếp nhận lịch',
         'completed': 'Đã hoàn tất lượt khám',
     }
+    now = datetime.now(timezone.utc)
+    if action in ('rescheduled', 'cancelled', 'rejected'):
+        connection.execute(
+            '''UPDATE notifications SET read_at = coalesce(read_at, ?), message = ?
+               WHERE user_id = ? AND kind = 'appointment_reminder' AND resource_id = ?''',
+            (utc_text(now), f"Nhắc lịch trước đó của {row['code']} đã hết hiệu lực.", row['user_id'], appointment_id),
+        )
     if action in notices:
         notify(connection, row['user_id'], 'appointment_changed', appointment_id, str(row['version']),
-               f"{notices[action]} {row['code']}.", datetime.now(timezone.utc))
+               f"{notices[action]} {row['code']}.", now)
 
 
 def send_due(now=None):

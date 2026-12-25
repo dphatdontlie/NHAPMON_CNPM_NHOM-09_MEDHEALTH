@@ -136,6 +136,12 @@ def test_reminders_are_deduplicated_and_inbox_is_private(seeded_app, accounts):
     assert other.post(path, headers=other_csrf).status_code == 404
     assert data(patient.post(path, headers=csrf)) == data(patient.post(path, headers=csrf))
     assert data(patient.get(notifications + '?unread_only=1'))['unread'] == 2
+    data(patient.post(appointment + '/cancel', headers=csrf, json={'version': 2, 'reason': 'Đổi kế hoạch'}))
+    old_reminder = [row for row in data(patient.get(notifications))['items'] if row['id'] == reminder['id']][0]
+    assert 'hết hiệu lực' in old_reminder['message']
+    assert data(patient.get(appointment))['changes'][0]['reason'] == 'Đổi kế hoạch'
+    with seeded_app.app_context():
+        assert send_due(due) == 0
 
 
 def test_backup_round_trip_preserves_accounts_and_revokes_sessions(seeded_app, accounts, tmp_path):
