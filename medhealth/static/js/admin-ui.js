@@ -8,7 +8,7 @@ const roles = [
 export async function accountsPanel(root) {
   const doctors = await apiFetch('/admin/doctors');
   const doctorOptions = [['', 'Không liên kết'], ...doctors.items.map((doctor) => [doctor.id, doctor.full_name])];
-  const searchForm = node('form');
+  const searchForm = node('form', '', 'queue-filter');
   searchForm.append(field('Tên hoặc email', 'q'), button('Tìm tài khoản', null, 'submit'));
   const list = node('div');
   const nav = node('nav');
@@ -71,10 +71,15 @@ export async function catalogPanel(root, message = '') {
   const options = specialties.items.map((specialty) => [specialty.id, specialty.name]);
   const edit = node('div');
   const status = announce(message);
-  const specialtyList = node('div');
+  const specialtyList = node('div', '', 'catalog-specialties');
   const doctorList = node('div');
-  root.replaceChildren(status, node('h3', 'Chuyên khoa'), button('Thêm chuyên khoa', () => specialtyForm()),
-    specialtyList, node('h3', 'Bác sĩ'), button('Thêm bác sĩ', () => doctorForm()), edit, doctorList);
+  const heading = (name, label, action) => {
+    const header = node('div', '', 'appointment-head');
+    header.append(node('h3', name), button(label, action));
+    return header;
+  };
+  root.replaceChildren(status, heading('Chuyên khoa', 'Thêm chuyên khoa', () => specialtyForm()),
+    specialtyList, heading('Bác sĩ', 'Thêm bác sĩ', () => doctorForm()), edit, doctorList);
   for (const specialty of specialties.items) {
     specialtyList.append(button(specialty.name, () => specialtyForm(specialty)));
   }

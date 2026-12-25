@@ -171,6 +171,7 @@ button:disabled { color: var(--muted); background: #edf1ed; border-color: var(--
 .queue-filter .form-field { flex-grow: 0; }
 .queue-filter .filter-actions { margin-inline-start: auto; }
 .queue-list .empty-state { padding-block: .85rem; }
+.catalog-specialties { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.25rem; }
 .queue-row { display: grid; grid-template-columns: minmax(7.2rem, .48fr) minmax(0, 1.35fr) minmax(8rem, .7fr); align-items: start; gap: .45rem 1.15rem; padding-block: 1rem; border-bottom: 1px solid var(--line); }
 .queue-time { display: block; font-size: 1.2rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .queue-date, .queue-code { color: var(--muted); font-size: .84rem; }
