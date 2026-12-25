@@ -102,6 +102,8 @@ p { margin: 0 0 .55rem; }
 .booking-selection { padding: .7rem .8rem; margin-bottom: .85rem; border-radius: .3rem; background: var(--tint); }
 .booking-selection strong, .booking-selection time { display: block; }
 .booking-selection time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.context-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; color: var(--accent); text-underline-offset: .2em; }
+.field-title { font-size: .9rem; font-weight: 650; }
 
 nav { display: flex; flex-wrap: wrap; gap: .4rem .65rem; }
 .section-nav { margin: 0 0 1.1rem; gap: .2rem .5rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
