@@ -5,15 +5,25 @@ import { setGlobalStatus } from './ui.js';
 
 async function bootstrap() {
   const response = await fetch('/api/v1/health', { credentials: 'same-origin' });
-  if (!response.ok) throw new Error('Health check thất bại.');
+  if (!response.ok) throw new Error('Không thể kết nối với MedHealth.');
   const { data } = await response.json();
+  if (!data.database_initialized) {
+    setGlobalStatus('Chạy init-db và seed-demo để chuẩn bị cơ sở dữ liệu, rồi tải lại trang.', 'error');
+    return;
+  }
+
   await initAuth();
-  await initDirectory();
-  await initBooking();
-  const databaseMessage = data.database_initialized
-    ? 'Schema dữ liệu đã được khởi tạo.'
-    : 'Chưa khởi tạo dữ liệu: chạy init-db, rồi seed-demo.';
-  setGlobalStatus(`Server hoạt động. ${databaseMessage} Các module tính năng chưa triển khai.`);
+  const results = await Promise.allSettled([
+    Promise.resolve().then(initDirectory),
+    Promise.resolve().then(initBooking),
+  ]);
+  if (results.some((result) => result.status === 'rejected')) {
+    setGlobalStatus('Có phần chưa tải được. Vui lòng tải lại trang.', 'error');
+    return;
+  }
+  setGlobalStatus('');
 }
 
-bootstrap().catch((error) => setGlobalStatus(error.message, 'error'));
+bootstrap().catch(() => {
+  setGlobalStatus('Không thể khởi động MedHealth. Kiểm tra kết nối rồi tải lại trang.', 'error');
+});
