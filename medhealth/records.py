@@ -4,7 +4,8 @@ from flask import Blueprint, jsonify, request
 
 from .access import audit, require_role, role_for
 from .auth import require_csrf, require_user
-from .clinical import staff_appointment
+from .appointments import _positive_query
+from .clinical import day_bounds, staff_appointment
 from .db import get_db, write_transaction
 from .errors import APIError
 from .time_utils import utc_text
@@ -92,4 +93,55 @@ def publish(record_id):
         )
         audit(connection, actor, 'encounter.published', 'encounter', record_id)
         row = connection.execute('SELECT * FROM encounters WHERE id = ?', (record_id,)).fetchone()
+    return jsonify(data={'encounter': dict(row)})
+
+
+@records_bp.get('/me/encounters')
+def history():
+    user_id, _ = require_role('patient')
+    params = [user_id]
+    filters = ['a.user_id = ?', 'e.published_at IS NOT NULL']
+    for name, operator, bound in [('from', '>=', 0), ('to', '<', 1)]:
+        raw = request.args.get(name)
+        if raw is not None:
+            filters.append(f's.start_at {operator} ?')
+            params.append(day_bounds(raw)[bound])
+    page = _positive_query('page', 1, 2**31 - 1)
+    size = _positive_query('page_size', 10, 50)
+    with write_transaction() as connection:
+        user_id, _ = require_role('patient')
+        rows = connection.execute(
+            '''
+            SELECT e.id, e.published_at, s.start_at, d.full_name AS doctor_name, a.code
+            FROM encounters e JOIN appointments a ON a.id = e.appointment_id
+            JOIN slots s ON s.id = a.slot_id JOIN doctors d ON d.id = s.doctor_id WHERE
+            ''' + ' AND '.join(filters) + ' ORDER BY s.start_at DESC, e.id DESC LIMIT ? OFFSET ?',
+            (*params, size + 1, (page - 1) * size),
+        ).fetchall()
+        audit(connection, user_id, 'encounter.history_read', 'user', user_id)
+    return jsonify(data={'items': [dict(row) for row in rows[:size]], 'has_more': len(rows) > size})
+
+
+@records_bp.get('/encounters/<int:record_id>')
+def encounter_detail(record_id):
+    require_user()
+    if record_id > 2**63 - 1:
+        raise encounter_missing()
+    with write_transaction() as connection:
+        actor = require_user()['id']
+        access = role_for(actor)
+        role = access['role'] if access else 'patient'
+        if role not in ('patient', 'doctor'):
+            raise APIError(403, 'FORBIDDEN', 'Tài khoản không được truy cập nội dung bệnh án.')
+        filters = 'a.user_id = ? AND e.published_at IS NOT NULL' if role == 'patient' else 's.doctor_id = ?'
+        scope = actor if role == 'patient' else access['doctor_id']
+        row = connection.execute(
+            '''SELECT e.*, s.start_at, a.code, d.full_name AS doctor_name
+               FROM encounters e JOIN appointments a ON a.id = e.appointment_id
+               JOIN slots s ON s.id = a.slot_id JOIN doctors d ON d.id = s.doctor_id
+               WHERE e.id = ? AND ''' + filters, (record_id, scope),
+        ).fetchone()
+        if row is None:
+            raise encounter_missing()
+        audit(connection, actor, 'encounter.read', 'encounter', record_id)
     return jsonify(data={'encounter': dict(row)})
