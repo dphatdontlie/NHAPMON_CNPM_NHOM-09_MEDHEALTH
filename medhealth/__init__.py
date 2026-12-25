@@ -15,11 +15,11 @@ def create_app(test_config=None):
         app.config.update(test_config)
     app.config['DATABASE'] = str(Path(app.config['DATABASE']).expanduser().resolve())
 
-    from . import appointments, auth, clinical, commands, db, directory, schedule
+    from . import appointments, auth, catalog, clinical, commands, db, directory, schedule
 
     db.init_app(app)
     commands.init_app(app)
-    for blueprint in (auth.auth_bp, directory.directory_bp, appointments.appointments_bp, clinical.clinical_bp, schedule.schedule_bp):
+    for blueprint in (auth.auth_bp, directory.directory_bp, appointments.appointments_bp, clinical.clinical_bp, schedule.schedule_bp, catalog.catalog_bp):
         app.register_blueprint(blueprint)
 
     @app.get('/')
