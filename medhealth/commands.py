@@ -6,6 +6,7 @@ from flask import current_app
 from flask.cli import with_appcontext
 
 from .access import set_user_access
+from .backup import backup_db, restore_demo_db
 from .migrations import upgrade
 from .db import connect_database, get_db, write_transaction
 from .errors import APIError
@@ -102,3 +103,5 @@ def init_app(app):
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(upgrade_db_command)
     app.cli.add_command(set_user_access)
+    app.cli.add_command(backup_db)
+    app.cli.add_command(restore_demo_db)
