@@ -1,6 +1,7 @@
 import { initAuth } from './auth.js';
 import { initDirectory } from './directory.js';
 import { initBooking } from './booking.js';
+import { reportPanel } from './report-ui.js';
 import { accountsPanel, catalogPanel } from './admin-ui.js';
 import { schedulePanel } from './schedule-ui.js';
 import { initOperations } from './operations.js';
@@ -26,6 +27,7 @@ async function bootstrap() {
       admin: {
         'Danh mục bác sĩ': catalogPanel,
         'Tài khoản người dùng': accountsPanel,
+        'Báo cáo lịch khám': reportPanel,
         'Quản lý ca khám': schedulePanel,
       },
     })),
