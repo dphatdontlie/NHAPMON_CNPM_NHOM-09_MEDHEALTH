@@ -8,6 +8,7 @@ from .auth import require_csrf
 from .commands import DEMO_TZ
 from .db import get_db, write_transaction
 from .errors import APIError
+from .reminders import appointment_changed
 from .time_utils import utc_text
 from .validation import body_fields, integer, invalid, text, version_conflict
 
@@ -85,6 +86,7 @@ def transition(appointment_id, action, role, source, target):
                decision_reason = ?, version = version + 1 WHERE id = ?''',
             (target, stored_status, cancelled_at, explanation, appointment_id),
         )
+        appointment_changed(connection, appointment_id, target)
         audit(connection, actor_id, 'appointment.' + target, 'appointment', appointment_id)
         result = staff_appointment(connection, appointment_id, doctor_id)
     return jsonify(data={'appointment': result})

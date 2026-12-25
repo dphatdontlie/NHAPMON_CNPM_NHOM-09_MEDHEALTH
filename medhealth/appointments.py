@@ -10,6 +10,7 @@ from . import auth
 from .access import audit, require_role
 from .db import get_db, write_transaction
 from .errors import APIError
+from .reminders import appointment_changed
 from .time_utils import utc_text
 from .validation import body_fields, integer, version_conflict
 
@@ -134,6 +135,7 @@ def create_appointment():
             INSERT INTO booking_requests(user_id, request_key, payload_hash, appointment_id, created_at)
             VALUES (?, ?, ?, ?, ?)
         ''', (user_id, key, payload_hash, appointment_id, created_at))
+        appointment_changed(connection, appointment_id, 'created')
         result = _appointment(connection, appointment_id, user_id)
     return jsonify(data={'appointment': result}), 201
 
@@ -192,6 +194,7 @@ def cancel_appointment(appointment_id):
             raise APIError(409, 'CANCEL_TOO_LATE', 'Đã đến giờ khám, không thể hủy lịch này.')
         connection.execute("UPDATE appointments SET status = 'cancelled', workflow_status = NULL, version = version + 1, cancelled_at = ? WHERE id = ? AND user_id = ?",
                            (utc_text(now), appointment_id, user['id']))
+        appointment_changed(connection, appointment_id, 'cancelled')
         result = _appointment(connection, appointment_id, user['id'])
     return jsonify(data={'appointment': result})
 
@@ -236,6 +239,7 @@ def reschedule(appointment_id):
         )
         connection.execute('INSERT INTO reschedule_requests VALUES (?, ?, ?, ?, ?)',
                            (user_id, key, appointment_id, slot_id, version))
+        appointment_changed(connection, appointment_id, 'rescheduled')
         audit(connection, user_id, 'appointment.rescheduled', 'appointment', appointment_id)
         result = _appointment(connection, appointment_id, user_id)
     return jsonify(data={'appointment': result})
