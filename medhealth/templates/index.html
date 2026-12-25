@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MedHealth · Đặt lịch khám</title>
-  <meta name="theme-color" content="#12343b">
+  <title>MedHealth · {{ 'Bàn nghiệp vụ' if surface == 'desktop' else 'Đặt lịch khám' }}</title>
+  <meta name="theme-color" content="#17372f">
   <link rel="icon" href="{{ url_for('static', filename='app-icon-192.png') }}">
   {% if surface in ('mobile', 'desktop') %}
   <link rel="manifest" href="{{ url_for('static', filename=surface ~ '.webmanifest') }}">
@@ -12,52 +12,76 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
-<body data-surface="{{ surface }}">
+<body data-surface="{{ surface }}" data-space="{{ 'staff' if surface == 'desktop' else 'patient' }}">
   <a class="skip-link" href="#main-content">Đi đến nội dung</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="/">MedHealth</a>
-      <nav aria-label="Điều hướng chính">
-        <a class="patient-link" href="#directory-heading">Tìm bác sĩ</a>
-        <a class="patient-link" href="#appointments-heading">Lịch của tôi</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index', surface=surface) }}">
+        <img src="{{ url_for('static', filename='app-icon-192.png') }}" alt="" width="32" height="32">
+        <span>MedHealth</span>
+      </a>
+      <nav id="workspace-nav" class="side-nav" aria-label="Điều hướng chính">
+        {% if surface == 'desktop' %}
+        <a href="#auth-heading">Đăng nhập</a>
+        <a href="{{ url_for('index', surface='web') }}">Cổng bệnh nhân</a>
+        {% else %}
+        <a href="#directory-heading" aria-current="location">Tìm bác sĩ</a>
+        <a href="#appointments-heading">Lịch của tôi</a>
         <a href="#auth-heading">Tài khoản</a>
-        <a href="{{ url_for('index', surface='mobile') }}">Bản Mobile</a>
-        <a href="{{ url_for('index', surface='desktop') }}">Bàn tiếp nhận</a>
+        {% endif %}
       </nav>
+      <p class="sidebar-note">Dữ liệu demo học phần</p>
+    </aside>
+
+    <div class="app-content">
+      <header class="topbar">
+        <span class="space-label" id="space-label">{{ 'Nhân viên y tế' if surface == 'desktop' else 'Cổng bệnh nhân' }}</span>
+        <div class="topbar-meta">
+          <time id="workspace-today"></time>
+          <a id="workspace-account" href="#auth-heading">Đăng nhập</a>
+        </div>
+      </header>
+
+      <main id="main-content" class="workspace">
+        <div class="intro">
+          <div>
+            <h1 id="workspace-title">{{ 'Bàn nghiệp vụ' if surface == 'desktop' else 'Đặt lịch khám' }}</h1>
+            <p id="workspace-description">{{ 'Sử dụng tài khoản được cấp để mở bàn làm việc.' if surface == 'desktop' else 'Chọn bác sĩ, xem giờ còn chỗ và đặt lịch khám.' }}</p>
+          </div>
+          <p id="global-status" class="status" role="status" aria-live="polite">Đang kết nối…</p>
+        </div>
+
+        <section class="panel directory" aria-labelledby="directory-heading">
+          <h2 id="directory-heading" tabindex="-1">Tìm bác sĩ</h2>
+          <div id="directory-root"></div>
+        </section>
+
+        <div class="workspace-rail">
+          <section class="panel account" aria-labelledby="auth-heading">
+            <h2 id="auth-heading" tabindex="-1">Tài khoản</h2>
+            <div id="auth-root"></div>
+          </section>
+          <section class="panel booking" aria-labelledby="booking-heading">
+            <h2 id="booking-heading" tabindex="-1">Xác nhận lịch khám</h2>
+            <div id="booking-root"></div>
+          </section>
+        </div>
+
+        <section class="panel appointments" aria-labelledby="appointments-heading">
+          <h2 id="appointments-heading" tabindex="-1">Lịch của tôi</h2>
+          <div id="appointments-root"></div>
+        </section>
+        <section class="panel tools" id="patient-tools" aria-labelledby="patient-tools-title" hidden>
+          <h2 id="patient-tools-title" tabindex="-1">Hồ sơ và thông báo</h2>
+          <nav id="patient-tool-nav" class="section-nav" aria-label="Tiện ích bệnh nhân"></nav>
+          <div id="patient-tool-content"></div>
+        </section>
+        <section class="panel operations" id="operations" aria-label="Bàn làm việc" hidden>
+          <nav id="operations-nav" class="section-nav" aria-label="Công cụ nhân viên"></nav>
+          <div id="operations-content"></div>
+        </section>
+      </main>
     </div>
-  </header>
-  <main id="main-content" class="workspace">
-    <div class="intro">
-      <h1>{{ 'Bàn nghiệp vụ' if surface == 'desktop' else 'Đặt lịch khám' }}</h1>
-      <p id="global-status" class="status" role="status" aria-live="polite">Đang kết nối…</p>
-    </div>
-    <section class="panel directory" aria-labelledby="directory-heading">
-      <h2 id="directory-heading" tabindex="-1">Tìm bác sĩ</h2>
-      <div id="directory-root"></div>
-    </section>
-    <section class="panel account" aria-labelledby="auth-heading">
-      <h2 id="auth-heading" tabindex="-1">Tài khoản</h2>
-      <div id="auth-root"></div>
-    </section>
-    <section class="panel booking" aria-labelledby="booking-heading">
-      <h2 id="booking-heading" tabindex="-1">Xác nhận lịch khám</h2>
-      <div id="booking-root"></div>
-    </section>
-    <section class="panel appointments" aria-labelledby="appointments-heading">
-      <h2 id="appointments-heading" tabindex="-1">Lịch của tôi</h2>
-      <div id="appointments-root"></div>
-    </section>
-    <section class="panel tools" id="patient-tools" aria-labelledby="patient-tools-title" hidden>
-      <h2 id="patient-tools-title">Hồ sơ và tiện ích</h2>
-      <nav id="patient-tool-nav" aria-label="Tiện ích bệnh nhân"></nav>
-      <div id="patient-tool-content"></div>
-    </section>
-    <section class="panel tools" id="operations" aria-labelledby="operations-title" hidden>
-      <h2 id="operations-title">Nghiệp vụ khám</h2>
-      <nav id="operations-nav" aria-label="Công cụ nhân viên"></nav>
-      <div id="operations-content"></div>
-    </section>
-  </main>
-  <footer class="site-footer">MedHealth sử dụng dữ liệu giả lập cho học phần.</footer>
+  </div>
 </body>
 </html>
