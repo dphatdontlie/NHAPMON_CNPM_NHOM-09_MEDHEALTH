@@ -42,6 +42,9 @@ export function initDirectory() {
   query.type = 'search';
   query.maxLength = 100;
   const specialty = element('select');
+  const facility = element('input');
+  facility.type = 'search';
+  facility.maxLength = 150;
   const filter = element('button', 'Tìm bác sĩ', 'button-primary');
   const clear = button('Xóa bộ lọc');
   const results = element('div');
@@ -50,7 +53,7 @@ export function initDirectory() {
   const searchStatus = element('p', '', 'status');
   searchStatus.setAttribute('role', 'status');
   specialty.append(new Option('Tất cả chuyên khoa', ''));
-  form.append(labeled('Tên bác sĩ', query), labeled('Chuyên khoa', specialty), filter, clear);
+  form.append(labeled('Tên bác sĩ', query), labeled('Chuyên khoa', specialty), labeled('Cơ sở khám', facility), filter, clear);
   root.replaceChildren(form, searchStatus, results, profile);
   let latestSearch = 0;
   let latestSelection = 0;
@@ -181,6 +184,7 @@ export function initDirectory() {
     event.preventDefault();
     filters = { q: query.value.trim() };
     if (specialty.value) filters.specialty_id = specialty.value;
+    if (facility.value.trim()) filters.facility = facility.value.trim();
     search();
   });
   clear.addEventListener('click', () => {

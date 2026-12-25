@@ -51,6 +51,9 @@ def doctors():
     term = request.args.get('q', '').strip()
     if len(term) > 100:
         raise _invalid('q', 'Tên tìm kiếm tối đa 100 ký tự.')
+    facility = request.args.get('facility', '').strip()
+    if len(facility) > 150:
+        raise _invalid('facility', 'Tên cơ sở tối đa 150 ký tự.')
     specialty = _positive_integer('specialty_id')
     page = _positive_integer('page', 1)
     page_size = _positive_integer('page_size', 10, 50)
@@ -59,6 +62,9 @@ def doctors():
     if term:
         conditions.append('instr(d.name_search, ?) > 0')
         params.append(normalize_search(term))
+    if facility:
+        conditions.append('instr(lower(d.facility), lower(?)) > 0')
+        params.append(facility)
     if specialty is not None:
         conditions.append('d.specialty_id = ?')
         params.append(specialty)
