@@ -158,9 +158,14 @@ function renderMine() {
     card.append(element('p', `${appointment.specialty_name} · ${appointment.facility}`));
     card.append(element('p', `${timeText(appointment.start_at)} – ${timeText(appointment.end_at)} (UTC+7)`));
     card.append(element('p', `Mã lịch: ${appointment.code}`));
-    card.append(element('p', `Trạng thái: ${appointment.status === 'cancelled' ? 'Đã hủy' : 'Đã xác nhận'}`));
+    const statusLabel = {
+      pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', cancelled: 'Đã hủy',
+      rejected: 'Từ chối', checked_in: 'Đã tiếp nhận', in_progress: 'Đang khám', completed: 'Đã khám',
+    };
+    card.append(element('p', `Trạng thái: ${statusLabel[appointment.status] || appointment.status}`));
+    if (appointment.decision_reason) card.append(element('p', appointment.decision_reason));
     card.append(element('p', `Lý do: ${appointment.reason}`));
-    if (appointment.status === 'confirmed' && new Date(appointment.start_at).getTime() > Date.now()) {
+    if (['pending', 'confirmed'].includes(appointment.status) && new Date(appointment.start_at).getTime() > Date.now()) {
       if (state.confirming === appointment.id) {
         card.append(element('p', 'Bạn muốn hủy lịch hẹn này?'));
         const confirm = element('button', state.cancelling === appointment.id ? 'Đang hủy…' : 'Xác nhận hủy lịch', 'button-primary');

@@ -7,6 +7,7 @@ from uuid import uuid4
 from flask import Blueprint, jsonify, request
 
 from . import auth
+from .access import require_role
 from .db import get_db, write_transaction
 from .errors import APIError
 from .time_utils import utc_text
@@ -14,10 +15,14 @@ from .time_utils import utc_text
 appointments_bp = Blueprint('appointments', __name__, url_prefix='/api/v1/appointments')
 
 
-APPOINTMENT_SELECT = '''
+APPOINTMENT_STATUS = "CASE WHEN a.workflow_status = 'rejected' THEN 'rejected' WHEN a.status = 'cancelled' THEN 'cancelled' ELSE coalesce(a.workflow_status, a.status) END"
+STATUSES = ('pending', 'confirmed', 'checked_in', 'in_progress', 'completed', 'rejected', 'cancelled')
+
+APPOINTMENT_SELECT = f'''
     SELECT a.id, a.code, d.id AS doctor_id, d.full_name AS doctor_name,
            sp.name AS specialty_name, d.facility, a.slot_id,
-           s.start_at, s.end_at, a.status, a.reason, a.created_at, a.cancelled_at
+           s.start_at, s.end_at, {APPOINTMENT_STATUS} AS status, a.reason, a.created_at, a.cancelled_at,
+           a.version, a.decision_reason
     FROM appointments AS a
     JOIN slots AS s ON s.id = a.slot_id
     JOIN doctors AS d ON d.id = s.doctor_id
@@ -77,18 +82,18 @@ def _booking_input():
 
 @appointments_bp.post('')
 def create_appointment():
-    user = auth.require_user()
+    user_id, _ = require_role('patient')
     auth.require_csrf()
     slot_id, reason, key, payload_hash = _booking_input()
     with write_transaction() as connection:
         previous = connection.execute(
             'SELECT payload_hash, appointment_id FROM booking_requests WHERE user_id = ? AND request_key = ?',
-            (user['id'], key),
+            (user_id, key),
         ).fetchone()
         if previous is not None:
             if previous['payload_hash'] != payload_hash:
                 raise APIError(409, 'IDEMPOTENCY_CONFLICT', 'Mã yêu cầu đã được dùng cho thông tin khác.')
-            return jsonify(data={'appointment': _appointment(connection, previous['appointment_id'], user['id'])}), 200
+            return jsonify(data={'appointment': _appointment(connection, previous['appointment_id'], user_id)}), 200
 
         slot = connection.execute('''
             SELECT s.*, d.is_active AS doctor_active FROM slots AS s
@@ -101,7 +106,7 @@ def create_appointment():
             raise APIError(409, 'SLOT_UNAVAILABLE', 'Khung giờ không còn nhận đặt khám.')
         duplicate = connection.execute(
             "SELECT id FROM appointments WHERE user_id = ? AND slot_id = ? AND status = 'confirmed'",
-            (user['id'], slot_id),
+            (user_id, slot_id),
         ).fetchone()
         if duplicate is not None:
             raise APIError(409, 'ALREADY_BOOKED', 'Bạn đã có lịch ở khung giờ này. Hãy xem Lịch của tôi.')
@@ -113,15 +118,15 @@ def create_appointment():
 
         created_at = utc_text(now)
         cursor = connection.execute('''
-            INSERT INTO appointments(code, user_id, slot_id, status, reason, created_at)
-            VALUES (?, ?, ?, 'confirmed', ?, ?)
-        ''', ('MH-' + uuid4().hex.upper(), user['id'], slot_id, reason, created_at))
+            INSERT INTO appointments(code, user_id, slot_id, status, reason, created_at, workflow_status)
+            VALUES (?, ?, ?, 'confirmed', ?, ?, 'pending')
+        ''', ('MH-' + uuid4().hex.upper(), user_id, slot_id, reason, created_at))
         appointment_id = cursor.lastrowid
         connection.execute('''
             INSERT INTO booking_requests(user_id, request_key, payload_hash, appointment_id, created_at)
             VALUES (?, ?, ?, ?, ?)
-        ''', (user['id'], key, payload_hash, appointment_id, created_at))
-        result = _appointment(connection, appointment_id, user['id'])
+        ''', (user_id, key, payload_hash, appointment_id, created_at))
+        result = _appointment(connection, appointment_id, user_id)
     return jsonify(data={'appointment': result}), 201
 
 
@@ -139,12 +144,12 @@ def my_appointments():
     page = _positive_query('page', 1, 2**31 - 1)
     page_size = _positive_query('page_size', 10, 50)
     status = request.args.get('status')
-    if status is not None and status not in ('confirmed', 'cancelled'):
-        raise APIError(400, 'VALIDATION_ERROR', 'Trạng thái không hợp lệ.', {'status': 'Chọn confirmed hoặc cancelled.'})
+    if status is not None and status not in STATUSES:
+        raise APIError(400, 'VALIDATION_ERROR', 'Trạng thái không hợp lệ.', {'status': 'Chọn một trạng thái lịch hẹn hợp lệ.'})
     clause = ' WHERE a.user_id = ?'
     params = [user['id']]
     if status is not None:
-        clause += ' AND a.status = ?'
+        clause += f' AND ({APPOINTMENT_STATUS}) = ?'
         params.append(status)
     connection = get_db()
     # One read transaction keeps count and page consistent during concurrent writes.
@@ -172,10 +177,12 @@ def cancel_appointment(appointment_id):
         result = _appointment(connection, appointment_id, user['id'])
         if result['status'] == 'cancelled':
             return jsonify(data={'appointment': result})
+        if result['status'] not in ('pending', 'confirmed'):
+            raise APIError(409, 'STATUS_CONFLICT', 'Không thể hủy lịch ở trạng thái hiện tại.')
         now = datetime.now(timezone.utc)
         if _has_started(result['start_at'], now):
             raise APIError(409, 'CANCEL_TOO_LATE', 'Đã đến giờ khám, không thể hủy lịch này.')
-        connection.execute("UPDATE appointments SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND user_id = ?",
+        connection.execute("UPDATE appointments SET status = 'cancelled', workflow_status = NULL, version = version + 1, cancelled_at = ? WHERE id = ? AND user_id = ?",
                            (utc_text(now), appointment_id, user['id']))
         result = _appointment(connection, appointment_id, user['id'])
     return jsonify(data={'appointment': result})

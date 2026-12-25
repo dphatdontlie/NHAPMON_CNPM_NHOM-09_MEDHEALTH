@@ -66,10 +66,10 @@ def test_create_returns_owner_scoped_complete_contract(booking_app_with_test_aut
     assert response.status_code == 201
     appointment = response.json['data']['appointment']
     assert set(appointment) == {'id', 'code', 'doctor_id', 'doctor_name', 'specialty_name', 'facility',
-                                'slot_id', 'start_at', 'end_at', 'status', 'reason', 'created_at', 'cancelled_at'}
+                                'slot_id', 'start_at', 'end_at', 'status', 'reason', 'created_at', 'cancelled_at', 'version', 'decision_reason'}
     assert appointment['reason'] == 'Khám demo'
     assert appointment['code'].startswith('MH-')
-    assert appointment['status'] == 'confirmed'
+    assert appointment['status'] == 'pending'
     assert appointment['cancelled_at'] is None
     assert counts(app) == {'appointments': 1, 'requests': 1, 'confirmed': 1}
     with app.app_context():
@@ -215,7 +215,7 @@ def test_mine_owns_filters_and_paginates(booking_app_with_test_auth):
 
 
 @pytest.mark.parametrize('query', ['page=0', 'page=-1', 'page=true', 'page=1.5', 'page=999999999999999999',
-                                   'page_size=0', 'page_size=51', 'status=completed', 'status='])
+                                   'page_size=0', 'page_size=51', 'status=unknown', 'status='])
 def test_invalid_list_query(booking_app_with_test_auth, query):
     response = booking_app_with_test_auth.test_client().get('/api/v1/appointments/mine?' + query, headers=headers())
     assert response.status_code == 400
