@@ -113,6 +113,8 @@ def create_appointment():
     auth.require_csrf()
     slot_id, reason, key, payload_hash = _booking_input()
     with write_transaction() as connection:
+        user_id, _ = require_role('patient')
+        auth.require_csrf()
         previous = connection.execute(
             'SELECT payload_hash, appointment_id FROM booking_requests WHERE user_id = ? AND request_key = ?',
             (user_id, key),
