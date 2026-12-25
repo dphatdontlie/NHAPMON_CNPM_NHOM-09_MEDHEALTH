@@ -1,48 +1,48 @@
-# MedHealth · Nền tảng phát triển nhóm 09
+# MedHealth · Nhóm 09
 
-Khung Web Flask + SQLite cho học phần Nhập môn Công nghệ phần mềm. Đây là bản nền để 5 thành viên tiếp tục phát triển, chưa phải ứng dụng đặt khám hoàn chỉnh.
+Bản demo học phần dùng Flask, SQLite và một API cho Web, Mobile PWA của bệnh nhân và Desktop PWA của nhân viên. Bệnh nhân đặt, xem, đổi hoặc hủy lịch. Nhân viên tiếp nhận xác nhận và check-in. Bác sĩ được phân công ghi và công bố bệnh án. Quản trị viên quản lý tài khoản, danh mục, ca khám và báo cáo. Chỉ nhập dữ liệu giả lập.
 
-## Đã có và còn thiếu
+- [Bảng 44 ticket Jira theo sprint và thành viên](docs/roadmap-jira.md)
+- [Kết quả chạy kiểm thử và diễn tập rollback](docs/verification/release-demo.md)
+- [Kịch bản demo](docs/demo-walkthrough.md)
+- [Thiết kế gốc](docs/architecture.md) và [hợp đồng API dự kiến](docs/api-plan.md)
 
-Đã có app factory, SQLite schema/transaction helper, seed dữ liệu giả, health API, HTML roots/JS exports, xử lý lỗi JSON, fixtures và kiểm thử nền. Tài khoản, bác sĩ, đặt/hủy lịch và UI nghiệp vụ đang là **placeholder trả 501 NOT_IMPLEMENTED**. Không tạo tài khoản/mật khẩu mẫu hay dữ liệu bệnh nhân thật.
+## Mở nhanh bản demo trên Windows
+
+Giải nén toàn bộ bản source rồi chạy `Start-MedHealth.cmd`. Lần đầu cần Python 3.11 trở lên và kết nối để cài thư viện. Script tạo riêng cơ sở dữ liệu mẫu, mở Web bằng trình duyệt mặc định và in địa chỉ cho Mobile và Desktop. Giữ cửa sổ terminal mở trong lúc sử dụng.
+
+Mở `instance/submission-demo-credentials.json` để xem mật khẩu ngẫu nhiên và bốn tài khoản demo. Bản nộp chỉ cần gói source. Thông tin đăng nhập và dữ liệu tạo trên máy nằm trong thư mục `instance` của máy đó.
 
 ## Chạy trên Windows
 
-Đã kiểm chứng bằng Python 3.14.1 trên Windows. Project dùng Python 3.12+; các phiên bản/máy khác cần tự chạy test. SQLite đi kèm Python; không cần server CSDL riêng hoặc Node.js/npm.
+Mở terminal trong thư mục checkout của bản demo hoặc giải nén bản source. Dùng Python 3.11 trở lên.
 
 ```powershell
-git clone https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH.git MedHealth-Feature
-cd MedHealth-Feature
-python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m flask --app medhealth:create_app init-db
-.\.venv\Scripts\python.exe -m flask --app medhealth:create_app seed-demo
-.\.venv\Scripts\python.exe -m flask --app medhealth:create_app run --host 127.0.0.1 --port 5000
+.\.venv\Scripts\python.exe -m flask --app medhealth init-db
+.\.venv\Scripts\python.exe -m flask --app medhealth seed-demo
+.\.venv\Scripts\python.exe -m flask --app medhealth run --host 127.0.0.1 --port 5000
 ```
 
-Phần nền đã được đưa vào main theo yêu cầu nhóm trưởng. Nếu folder đã tồn tại, kiểm tra hoặc chọn folder khác, không xóa bài cũ. Máy có nhiều Python: kiểm tra `py --list`, có thể dùng `py -3.14 -m venv .venv` theo phiên bản thực đã cài. Các lệnh sau luôn dùng python.exe trong .venv, không cần activate/đổi ExecutionPolicy.
+Mở [Web](http://127.0.0.1:5000/), [Mobile](http://127.0.0.1:5000/mobile) hoặc [Desktop](http://127.0.0.1:5000/desktop). Dùng [Health](http://127.0.0.1:5000/api/v1/health) để xem kết nối và phiên bản lược đồ. Dừng server bằng Ctrl+C.
 
-Mở **http://127.0.0.1:5000**. Health: **http://127.0.0.1:5000/api/v1/health**. Dừng server bằng Ctrl+C. Server này chỉ để phát triển local, chưa deploy public.
+Nếu dùng lại SQLite từ bản trước, chạy `backup-db <file-mới>` rồi `upgrade-db` thay cho `init-db`. Mặc định tệp SQLite nằm trong `instance/medhealth.sqlite`. Biến `MEDHEALTH_DATABASE` đổi đường dẫn này. Ứng dụng đọc biến ở terminal và không tự nạp `.env`.
 
-## Dữ liệu demo
+## Tài khoản demo và nhắc lịch
 
-- DB mặc định `instance/medhealth.sqlite` không commit Git.
-- `init-db` từ chối nếu file tồn tại, không drop/reset khi khởi động app.
-- `seed-demo`: 3 chuyên khoa, 6 bác sĩ DEMO, 36 slot trong 3 ngày tương lai theo Asia/Bangkok, lưu UTC; có slot capacity=1 để test sau này.
-- Seed lại cùng ngày không nhân đôi; sang ngày khác bổ sung cửa sổ tương lai. Giữ user/lịch và capacity/trạng thái đã có.
-- Schema chưa tự chống overbooking giữa nhiều user; module Đăng phải kiểm tra capacity trong transaction.
-- Test dùng DB tmp riêng, không xóa/reset DB demo.
-
-## Cấu hình
-
-App đọc biến môi trường, **không tự load `.env`**. `.env.example` là hướng dẫn, không cần secret/cloud key để chạy nền.
+Đăng ký các tài khoản giả trên Web. Tài khoản mặc định là bệnh nhân. Chạy các lệnh cấp quyền từ terminal đang trỏ vào cùng SQLite. Trong DB demo trắng, bác sĩ DEMO A có ID 1. Khi dùng DB khác, tra ID trong API danh mục.
 
 ```powershell
-$env:MEDHEALTH_DATABASE = 'C:\duong-dan-rieng\demo.sqlite'
+.\.venv\Scripts\python.exe -m flask --app medhealth set-user-access reception@example.test reception
+.\.venv\Scripts\python.exe -m flask --app medhealth set-user-access doctor@example.test doctor --doctor-id 1
+.\.venv\Scripts\python.exe -m flask --app medhealth set-user-access admin@example.test admin
+.\.venv\Scripts\python.exe -m flask --app medhealth run-reminders
 ```
 
-Đặt trước init/seed/run nếu dùng DB khác. `MEDHEALTH_COOKIE_SECURE=1` dành cho HTTPS, 0 cho local HTTP. Cookie config là interface chờ Thái triển khai, hiện chưa có phiên thật. Không commit DB/token/mật khẩu.
+Người dùng đăng nhập lại sau khi được đổi quyền. Mỗi lượt `run-reminders` ghi thông báo đến hạn vào hộp thư trong ứng dụng. Dùng bộ lập lịch hệ điều hành để chạy lệnh định kỳ nếu cần chạy liên tục. Tùy chọn nhận nhắc do bệnh nhân bật.
+
+`MEDHEALTH_COOKIE_SECURE=1` dành cho HTTPS. `MEDHEALTH_CHANGE_CUTOFF_MINUTES` điều chỉnh mốc dừng đổi/hủy trước giờ hẹn, mặc định bằng 0. Các biến mẫu ở [tệp cấu hình](.env.example).
 
 ## Kiểm thử
 
@@ -51,27 +51,4 @@ $env:MEDHEALTH_DATABASE = 'C:\duong-dan-rieng\demo.sqlite'
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Fixtures: app/client/DB riêng và seeded_app. `write_transaction()` mở BEGIN IMMEDIATE, commit/rollback rõ, không transaction lồng nhau. Không chia sẻ connection giữa thread.
-
-**Khi thay placeholder:** 12 ca trong `test_feature_stubs_explicitly_return_501_without_side_effect` chỉ kiểm chứng nền. Thành viên loại URL của module mình khỏi bảng test placeholder và thay bằng test tính năng thật; không xóa health/schema/seed/transaction tests. Khi hết placeholder, bỏ riêng test placeholder. Không báo success giả để suite xanh.
-
-## Ai làm tiếp?
-
-| Người | Phần sở hữu | Nhánh tính năng |
-| --- | --- | --- |
-| Hải | Factory/config/db/schema/CLI/main.js, môi trường | Nhánh kiểm chứng/cải thiện nền |
-| Thái | auth.py, auth.js, test_auth.py | feature/thai-auth |
-| Huy | directory.py, directory.js, test_directory.py | feature/huy-directory |
-| Đăng | appointments.py, booking.js, test_appointments.py | feature/dang-booking |
-| Hương | index.html, app.css, ui.js, browser tests | feature/huong-ui |
-
-Scaffold được chuẩn bị bằng AI hỗ trợ trên nhánh chung, không tạo commit giả dưới tên từng thành viên. Hải vẫn tự kiểm chứng/cải thiện môi trường; mỗi người tự làm và commit module bằng danh tính mình.
-
-- [Bắt đầu và prompt bàn giao](docs/FOUNDATION-HANDOFF.md).
-- [Kế hoạch 5 người](docs/huong-dan-phat-trien/README.md), [hợp đồng chung](docs/huong-dan-phat-trien/hop-dong-chung.md).
-- [Báo cáo kiểm chứng nền](docs/verification/foundation.md).
-- [Yêu cầu](docs/requirements.md), [kiến trúc dài hạn](docs/architecture.md), [API dài hạn](docs/api-plan.md).
-
-P0 rút gọn thành bệnh nhân và lịch confirmed/cancelled. Tài liệu cũ là định hướng dài hạn; dùng hợp đồng P0 cho code và ghi rõ phần thu hẹp. Chưa hoàn thành bệnh án/đổi lịch/phân quyền nhiều vai trò.
-
-Repo chuẩn: https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH. Jira: https://medhealth-app.atlassian.net, SCRUM, board 1. Đọc AGENTS.md trước thao tác remote.
+Các ca kiểm thử dùng SQLite riêng. Xem [hướng dẫn chạy lại Edge và rollback](docs/verification/release-demo.md) để kiểm tra ba giao diện cùng một mã lịch.

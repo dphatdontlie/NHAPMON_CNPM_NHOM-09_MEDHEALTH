@@ -34,7 +34,8 @@ def test_schema_and_connection_settings(app):
     with app.app_context():
         connection = get_db()
         names = {row['name'] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert names == {'users', 'web_sessions', 'specialties', 'doctors', 'slots', 'appointments', 'booking_requests'}
+        assert {'users', 'web_sessions', 'specialties', 'doctors', 'slots', 'appointments', 'booking_requests',
+                'schema_migrations', 'account_access', 'audit_events'} <= names
         assert connection.isolation_level is None
         assert connection.execute('PRAGMA foreign_keys').fetchone()[0] == 1
         assert connection.execute('PRAGMA busy_timeout').fetchone()[0] == 5000
@@ -194,23 +195,6 @@ def test_health_home_and_frontend_assets(client):
     for filename in ('main.js', 'auth.js', 'directory.js', 'booking.js', 'ui.js'):
         assert client.get(f'/static/js/{filename}').status_code == 200
     assert client.get('/static/css/app.css').status_code == 200
-
-
-@pytest.mark.parametrize('method,url', [
-    ('get', '/api/v1/auth/csrf'), ('get', '/api/v1/auth/me'),
-    ('post', '/api/v1/auth/register'), ('post', '/api/v1/auth/login'), ('post', '/api/v1/auth/logout'),
-    ('get', '/api/v1/specialties'), ('get', '/api/v1/doctors'),
-    ('get', '/api/v1/doctors/1'), ('get', '/api/v1/doctors/1/slots'),
-    ('post', '/api/v1/appointments'), ('get', '/api/v1/appointments/mine'),
-    ('post', '/api/v1/appointments/1/cancel'),
-])
-def test_feature_stubs_explicitly_return_501_without_side_effect(client, app, method, url):
-    response = getattr(client, method)(url)
-    assert response.status_code == 501
-    assert response.json['error']['code'] == 'NOT_IMPLEMENTED'
-    with app.app_context():
-        assert get_db().execute('SELECT count(*) FROM users').fetchone()[0] == 0
-        assert get_db().execute('SELECT count(*) FROM appointments').fetchone()[0] == 0
 
 
 def test_api_http_errors_use_envelope_and_preserve_allow_header(client):

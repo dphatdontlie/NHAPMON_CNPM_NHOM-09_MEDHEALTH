@@ -5,6 +5,10 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
+from .access import set_user_access
+from .backup import backup_db, restore_demo_db
+from .migrations import upgrade
+from .reminders import run_reminders
 from .db import connect_database, get_db, write_transaction
 from .errors import APIError
 from .time_utils import normalize_search, utc_text
@@ -32,7 +36,21 @@ def init_db_command():
         raise
     finally:
         connection.close()
+    upgrade_db()
     click.echo('SQLite schema created. Next: run seed-demo.')
+
+
+def upgrade_db():
+    if not Path(current_app.config['DATABASE']).is_file():
+        raise click.ClickException('Chạy init-db trước.')
+    upgrade(get_db())
+
+
+@click.command('upgrade-db')
+@with_appcontext
+def upgrade_db_command():
+    upgrade_db()
+    click.echo('Đã cập nhật lược đồ SQLite.')
 
 
 def seed_demo(now=None):
@@ -84,3 +102,8 @@ def seed_demo_command():
 def init_app(app):
     app.cli.add_command(init_db_command)
     app.cli.add_command(seed_demo_command)
+    app.cli.add_command(upgrade_db_command)
+    app.cli.add_command(set_user_access)
+    app.cli.add_command(run_reminders)
+    app.cli.add_command(backup_db)
+    app.cli.add_command(restore_demo_db)
