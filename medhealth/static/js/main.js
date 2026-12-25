@@ -1,6 +1,7 @@
 import { initAuth } from './auth.js';
 import { initDirectory } from './directory.js';
 import { initBooking } from './booking.js';
+import { accountsPanel, catalogPanel } from './admin-ui.js';
 import { schedulePanel } from './schedule-ui.js';
 import { initOperations } from './operations.js';
 import { initPatientTools } from './patient.js';
@@ -22,7 +23,11 @@ async function bootstrap() {
     Promise.resolve().then(initPatientTools),
     Promise.resolve().then(() => initOperations({
       reception: { 'Quản lý ca khám': schedulePanel },
-      admin: { 'Quản lý ca khám': schedulePanel },
+      admin: {
+        'Danh mục bác sĩ': catalogPanel,
+        'Tài khoản người dùng': accountsPanel,
+        'Quản lý ca khám': schedulePanel,
+      },
     })),
   ]);
   if (results.some((result) => result.status === 'rejected')) {
