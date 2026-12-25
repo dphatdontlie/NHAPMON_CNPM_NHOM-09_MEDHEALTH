@@ -10,7 +10,7 @@ const encounters = [
   ['Triệu chứng', 'symptoms'], ['Thăm khám', 'findings'], ['Đánh giá', 'assessment'], ['Kế hoạch', 'plan'],
 ];
 
-async function encounterEditor(container, appointment) {
+async function encounterEditor(container, appointment, notice = '') {
   const path = '/appointments/' + appointment.id + '/encounter';
   let record;
   try {
@@ -18,9 +18,17 @@ async function encounterEditor(container, appointment) {
   } catch (error) {
     if (error.code !== 'ENCOUNTER_NOT_FOUND') throw error;
   }
-  const form = node('form');
-  const status = announce(record?.published_at ? 'Bệnh án đã công bố.' : '');
-  for (const [label, key] of encounters) form.append(field(label, key, 'textarea', record?.[key]));
+  const form = node('form', '', 'encounter-form');
+  const title = node('h3', 'Bệnh án · ' + appointment.patient_name);
+  title.tabIndex = -1;
+  const status = announce(notice || (record?.published_at ? 'Bệnh án đã công bố.' : ''));
+  for (const [label, key] of encounters) {
+    const entry = field(label, key, 'textarea', record?.[key]);
+    const input = entry.querySelector('textarea');
+    input.maxLength = 1500;
+    input.required = key === 'assessment';
+    form.append(entry);
+  }
   const followUp = field('Tái khám dự kiến (giờ Việt Nam)', 'follow_up_at', 'datetime-local');
   if (record?.follow_up_at) {
     followUp.querySelector('input').value = new Date(Date.parse(record.follow_up_at) + 7 * 3600000).toISOString().slice(0, 16);
@@ -34,10 +42,11 @@ async function encounterEditor(container, appointment) {
       values.follow_up_at = values.follow_up_at ? values.follow_up_at + ':00+07:00' : null;
       if (record) values.version = record.version;
       await apiFetch(path, { method: 'PUT', body: JSON.stringify(values) });
-      await encounterEditor(container, appointment);
+      await encounterEditor(container, appointment, 'Đã lưu bệnh án nháp.');
     });
   }
-  container.replaceChildren(form, status);
+  container.replaceChildren(title, form, status);
+  title.focus();
   if (record && !record.published_at && appointment.status === 'completed') {
     container.append(button('Công bố bệnh án', async (event) => {
       event.target.disabled = true;
@@ -45,7 +54,7 @@ async function encounterEditor(container, appointment) {
         await apiFetch('/encounters/' + record.id + '/publish', {
           method: 'POST', body: JSON.stringify({ version: record.version }),
         });
-        await encounterEditor(container, appointment);
+        await encounterEditor(container, appointment, 'Đã công bố bệnh án.');
       } catch (error) {
         status.textContent = error.message;
         event.target.disabled = false;
@@ -176,9 +185,13 @@ function createQueue(root, role) {
     if (role === 'doctor' && appointment.status === 'in_progress') actions.append(action('Hoàn tất lượt khám', 'complete'));
     if (role === 'doctor' && ['in_progress', 'completed'].includes(appointment.status)) {
       const editor = node('div', '', 'encounter-editor');
-      actions.append(button('Mở bệnh án', async () => {
+      actions.append(button('Mở bệnh án', async (event) => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        editor.replaceChildren(announce('Đang tải bệnh án…'));
         try { await encounterEditor(editor, appointment); }
         catch (error) { editor.replaceChildren(announce(error.message)); }
+        finally { control.disabled = false; }
       }));
       panel.append(editor);
     }
