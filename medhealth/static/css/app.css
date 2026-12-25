@@ -70,3 +70,6 @@ button:disabled { color: #506562; border-color: var(--border); background: #edf3
     padding-block: 1.25rem;
   }
 }
+
+.tools { grid-column: 1 / -1; }
+.tools nav { margin-bottom: .9rem; }

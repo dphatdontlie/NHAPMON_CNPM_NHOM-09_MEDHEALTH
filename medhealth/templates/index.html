@@ -4,10 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MedHealth · Đặt lịch khám</title>
+  <meta name="theme-color" content="#12343b">
+  <link rel="icon" href="{{ url_for('static', filename='app-icon-192.png') }}">
+  {% if surface in ('mobile', 'desktop') %}
+  <link rel="manifest" href="{{ url_for('static', filename=surface ~ '.webmanifest') }}">
+  {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
-<body>
+<body data-surface="{{ surface }}">
   <a class="skip-link" href="#main-content">Đi đến nội dung</a>
   <header class="site-header">
     <div class="header-inner">
@@ -16,6 +21,8 @@
         <a href="#directory-heading">Tìm bác sĩ</a>
         <a href="#appointments-heading">Lịch của tôi</a>
         <a href="#auth-heading">Tài khoản</a>
+        <a href="{{ url_for('index', surface='mobile') }}">Bản Mobile</a>
+        <a href="{{ url_for('index', surface='desktop') }}">Bàn tiếp nhận</a>
       </nav>
     </div>
   </header>
@@ -39,6 +46,11 @@
     <section class="panel appointments" aria-labelledby="appointments-heading">
       <h2 id="appointments-heading" tabindex="-1">Lịch của tôi</h2>
       <div id="appointments-root"></div>
+    </section>
+    <section class="panel tools" id="patient-tools" aria-labelledby="patient-tools-title" hidden>
+      <h2 id="patient-tools-title">Hồ sơ và tiện ích</h2>
+      <nav id="patient-tool-nav" aria-label="Tiện ích bệnh nhân"></nav>
+      <div id="patient-tool-content"></div>
     </section>
   </main>
   <footer class="site-footer">MedHealth sử dụng dữ liệu giả lập cho học phần.</footer>

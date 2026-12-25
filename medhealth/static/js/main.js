@@ -1,6 +1,7 @@
 import { initAuth } from './auth.js';
 import { initDirectory } from './directory.js';
 import { initBooking } from './booking.js';
+import { initPatientTools } from './patient.js';
 import { setGlobalStatus } from './ui.js';
 
 async function bootstrap() {
@@ -16,6 +17,7 @@ async function bootstrap() {
   const results = await Promise.allSettled([
     Promise.resolve().then(initDirectory),
     Promise.resolve().then(initBooking),
+    Promise.resolve().then(initPatientTools),
   ]);
   if (results.some((result) => result.status === 'rejected')) {
     setGlobalStatus('Có phần chưa tải được. Vui lòng tải lại trang.', 'error');
@@ -27,3 +29,7 @@ async function bootstrap() {
 bootstrap().catch(() => {
   setGlobalStatus('Không thể khởi động MedHealth. Kiểm tra kết nối rồi tải lại trang.', 'error');
 });
+
+if ('serviceWorker' in navigator && document.body.dataset.surface !== 'web') {
+  navigator.serviceWorker.register('/medhealth-sw.js', { scope: '/' }).catch(() => {});
+}
