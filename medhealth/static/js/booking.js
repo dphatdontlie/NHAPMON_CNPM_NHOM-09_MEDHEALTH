@@ -204,16 +204,18 @@ function renderMine() {
   if (!state.items.length) appointmentsRoot.append(element('p', 'Chưa có lịch hẹn trên trang này.', 'empty-state'));
   for (const appointment of state.items) {
     const card = element('article', undefined, 'card');
-    card.style.overflowWrap = 'anywhere';
-    card.append(element('h3', appointment.doctor_name));
-    card.append(element('p', `${appointment.specialty_name} · ${appointment.facility}`));
-    card.append(element('p', `${timeText(appointment.start_at)} – ${timeText(appointment.end_at)} (UTC+7)`));
-    card.append(element('p', `Mã lịch: ${appointment.code}`));
+    const heading = element('header', undefined, 'appointment-head');
+    heading.append(element('h3', appointment.doctor_name));
+    const timing = element('p', `${timeText(appointment.start_at)} đến ${timeText(appointment.end_at)} (UTC+7)`, 'appointment-meta');
+    const code = element('p', `Mã lịch: ${appointment.code}`, 'appointment-meta');
     const statusLabel = {
       pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', cancelled: 'Đã hủy',
       rejected: 'Từ chối', checked_in: 'Đã tiếp nhận', in_progress: 'Đang khám', completed: 'Đã khám',
     };
-    card.append(element('p', `Trạng thái: ${statusLabel[appointment.status] || appointment.status}`));
+    const status = element('p', `Trạng thái: ${statusLabel[appointment.status] || appointment.status}`, 'appointment-status');
+    status.dataset.state = appointment.status;
+    heading.append(status);
+    card.append(heading, timing, element('p', `${appointment.specialty_name} · ${appointment.facility}`), code);
     if (appointment.decision_reason) card.append(element('p', appointment.decision_reason));
     const detail = element('div');
     const showDetail = element('button', 'Chi tiết lịch', 'button-secondary');
@@ -231,12 +233,13 @@ function renderMine() {
       } catch (error) { detail.replaceChildren(notice(error.message, true)); }
       finally { showDetail.disabled = false; }
     });
-    card.append(showDetail, detail);
-    card.append(element('p', `Lý do: ${appointment.reason}`));
+    const actions = element('div', undefined, 'appointment-actions');
+    actions.append(showDetail);
+    card.append(element('p', `Lý do: ${appointment.reason}`), actions, detail);
     if (['pending', 'confirmed'].includes(appointment.status) && new Date(appointment.start_at).getTime() > Date.now()) {
       if (state.confirming === appointment.id) {
-        card.append(element('p', 'Bạn muốn hủy lịch hẹn này?'));
-        const confirm = element('button', state.cancelling === appointment.id ? 'Đang hủy…' : 'Xác nhận hủy lịch', 'button-primary');
+        detail.append(element('p', 'Bạn muốn hủy lịch hẹn này?'));
+        const confirm = element('button', state.cancelling === appointment.id ? 'Đang hủy…' : 'Xác nhận hủy lịch', 'button-danger');
         confirm.type = 'button';
         confirm.disabled = state.cancelling !== null;
         confirm.dataset.confirmId = String(appointment.id);
@@ -249,7 +252,7 @@ function renderMine() {
           renderMine();
           appointmentsRoot.querySelector(`[data-cancel-id="${appointment.id}"]`)?.focus();
         });
-        card.append(confirm, back);
+        actions.append(confirm, back);
       } else {
         const cancel = element('button', 'Hủy lịch', 'button-secondary');
         cancel.type = 'button';
@@ -271,12 +274,12 @@ function renderMine() {
           renderBooking();
           document.getElementById('directory-heading')?.focus();
         });
-        card.append(cancel, move);
+        actions.append(move, cancel);
       }
     }
     appointmentsRoot.append(card);
   }
-  const navigation = element('nav');
+  const navigation = element('nav', undefined, 'list-navigation');
   navigation.setAttribute('aria-label', 'Phân trang lịch hẹn');
   const previous = element('button', 'Trang trước', 'button-secondary');
   previous.type = 'button';
