@@ -11,10 +11,10 @@ function element(tag, text = '', className = '') {
   return node;
 }
 
-function localDate() {
+function localDate(value = new Date()) {
   const parts = new Intl.DateTimeFormat('en', {
     year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Bangkok',
-  }).formatToParts();
+  }).formatToParts(value);
   const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return [date.year, date.month, date.day].join('-');
 }
@@ -37,7 +37,7 @@ function announce(region, message) {
 
 export function initDirectory() {
   const root = document.getElementById('directory-root');
-  const form = element('form');
+  const form = element('form', '', 'directory-filters');
   const query = element('input');
   query.type = 'search';
   query.maxLength = 100;
@@ -48,13 +48,19 @@ export function initDirectory() {
   const filter = element('button', 'Tìm bác sĩ', 'button-primary');
   const clear = button('Xóa bộ lọc');
   const results = element('div');
-  const profile = element('div');
-  results.setAttribute('aria-live', 'polite');
+  const summary = element('p', '', 'directory-summary status');
+  summary.setAttribute('role', 'status');
+  const profile = element('div', '', 'directory-profile');
+  profile.id = 'doctor-profile';
+  const nameField = labeled('Tên bác sĩ', query);
+  nameField.classList.add('search-name');
+  const actions = element('div', '', 'filter-actions');
+  actions.append(filter, clear);
   const searchStatus = element('p', '', 'status');
   searchStatus.setAttribute('role', 'status');
   specialty.append(new Option('Tất cả chuyên khoa', ''));
-  form.append(labeled('Tên bác sĩ', query), labeled('Chuyên khoa', specialty), labeled('Cơ sở khám', facility), filter, clear);
-  root.replaceChildren(form, searchStatus, results, profile);
+  form.append(nameField, labeled('Chuyên khoa', specialty), labeled('Cơ sở khám', facility), actions);
+  root.replaceChildren(form, searchStatus, profile, summary, results);
   let latestSearch = 0;
   let latestSelection = 0;
   let refreshSlots;
@@ -74,37 +80,47 @@ export function initDirectory() {
     ++latestSelection;
     refreshSlots = undefined;
     profile.replaceChildren();
-    announce(results, 'Đang tìm bác sĩ…');
+    summary.textContent = 'Đang tìm bác sĩ…';
+    results.replaceChildren();
     const params = new URLSearchParams({ ...filters, page });
     try {
       const data = await apiFetch('/doctors?' + params);
       if (request !== latestSearch) return;
       results.replaceChildren();
-      if (!data.items.length) announce(results, 'Không tìm thấy bác sĩ.');
+      summary.textContent = data.total ? data.total + ' bác sĩ' : 'Không tìm thấy bác sĩ.';
       for (const doctor of data.items) {
-        const card = element('article', '', 'card');
+        const card = element('article', '', 'doctor-row');
+        const identity = element('div');
         const open = button('Xem hồ sơ và giờ khám');
         open.setAttribute('aria-label', open.textContent + ' của ' + doctor.full_name);
-        open.addEventListener('click', () => selectDoctor(doctor.id));
-        card.append(element('h3', doctor.full_name), element('p', doctor.specialty_name), open);
+        open.setAttribute('aria-controls', 'doctor-profile');
+        open.addEventListener('click', () => selectDoctor(doctor.id, open));
+        identity.append(element('h3', doctor.full_name), element('p', doctor.specialty_name),
+          element('p', doctor.facility, 'secondary-text'));
+        card.append(identity, open);
         results.append(card);
       }
       const previous = button('Trang trước');
       const next = button('Trang tiếp');
       previous.addEventListener('click', () => search(page - 1));
       next.addEventListener('click', () => search(page + 1));
-      if (page > 1) results.append(previous);
-      if (page * data.page_size < data.total) results.append(next);
+      if (page > 1 || page * data.page_size < data.total) {
+        const pagination = element('nav', '', 'list-navigation');
+        pagination.setAttribute('aria-label', 'Phân trang bác sĩ');
+        if (page > 1) pagination.append(previous);
+        if (page * data.page_size < data.total) pagination.append(next);
+        results.append(pagination);
+      }
     } catch (error) {
       if (request !== latestSearch) return;
-      announce(results, error.message);
+      summary.textContent = error.message;
       const retry = button('Thử lại');
       retry.addEventListener('click', () => search(page));
       results.append(retry);
     }
   }
 
-  async function selectDoctor(id) {
+  async function selectDoctor(id, trigger) {
     const selection = ++latestSelection;
     refreshSlots = undefined;
     announce(profile, 'Đang mở hồ sơ bác sĩ…');
@@ -119,14 +135,24 @@ export function initDirectory() {
       day.value = day.min;
       const slots = element('div');
       slots.setAttribute('aria-live', 'polite');
-      profile.replaceChildren(
-        heading, element('p', doctor.specialty_name), element('p', doctor.facility),
-        element('p', doctor.bio), labeled('Ngày khám', day), slots,
-      );
+      const close = button('Đóng hồ sơ');
+      close.addEventListener('click', () => {
+        ++latestSelection;
+        refreshSlots = undefined;
+        profile.replaceChildren();
+        trigger?.focus();
+      });
+      const info = element('div');
+      info.append(heading, element('p', doctor.specialty_name + ' · ' + doctor.facility, 'secondary-text'));
+      const header = element('div', '', 'appointment-head');
+      header.append(info, close);
+      profile.replaceChildren(header);
+      if (doctor.bio) profile.append(element('p', doctor.bio));
+      profile.append(labeled('Ngày khám', day), slots);
       heading.focus();
       let latestSlots = 0;
 
-      async function loadSlots(selectedId) {
+      async function loadSlots(selectedId, tryTomorrow = false) {
         const request = ++latestSlots;
         const date = day.value;
         if (!date) {
@@ -137,6 +163,10 @@ export function initDirectory() {
         try {
           const data = await apiFetch('/doctors/' + id + '/slots?' + new URLSearchParams({ date }));
           if (selection !== latestSelection || request !== latestSlots) return;
+          if (tryTomorrow && !data.items.some((slot) => slot.is_bookable)) {
+            day.value = localDate(new Date(Date.now() + 86400000));
+            return loadSlots();
+          }
           slots.replaceChildren();
           if (!data.items.some((slot) => slot.is_bookable)) {
             announce(slots, data.items.length ? 'Không còn giờ trống trong ngày.' : 'Bác sĩ không có lịch ngày này.');
@@ -170,12 +200,12 @@ export function initDirectory() {
 
       refreshSlots = loadSlots;
       day.addEventListener('change', () => loadSlots());
-      await loadSlots();
+      await loadSlots(undefined, true);
     } catch (error) {
       if (selection !== latestSelection) return;
       announce(profile, error.message);
       const retry = button('Thử lại');
-      retry.addEventListener('click', () => selectDoctor(id));
+      retry.addEventListener('click', () => selectDoctor(id, trigger));
       profile.append(retry);
     }
   }
