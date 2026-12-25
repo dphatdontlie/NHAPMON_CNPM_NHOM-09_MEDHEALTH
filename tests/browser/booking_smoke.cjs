@@ -77,7 +77,7 @@ const os = require('node:os');
     await select();
     await page.getByLabel('Lý do khám (1–500 ký tự)').fill('New intent after cancellation');
     await page.getByRole('button',{name:'Xác nhận đặt lịch',exact:true}).click();
-    await page.locator('#appointments-root').getByText('Trạng thái: Đã xác nhận').waitFor();
+    await page.locator('#appointments-root').getByText('Trạng thái: Chờ xác nhận').waitFor();
     assert.notEqual(requests[2],requests[0]);
     for(const width of [1280,390]){
       await page.setViewportSize({width,height:900});
