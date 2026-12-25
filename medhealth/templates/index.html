@@ -3,35 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MedHealth · Khung phát triển</title>
+  <title>MedHealth · Đặt lịch khám</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body>
-  <header>
-    <h1>MedHealth</h1>
-    <p>Khung phát triển của nhóm 09</p>
-    <p>Flask và SQLite đã có nền tảng. Các tính năng bên dưới đang chờ thành viên triển khai.</p>
+  <a class="skip-link" href="#main-content">Đi đến nội dung</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">MedHealth</a>
+      <nav aria-label="Điều hướng chính">
+        <a href="#directory-heading">Tìm bác sĩ</a>
+        <a href="#appointments-heading">Lịch của tôi</a>
+        <a href="#auth-heading">Tài khoản</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <p id="global-status" role="status" aria-live="polite">Đang kiểm tra kết nối server…</p>
-    <section aria-labelledby="auth-heading">
-      <h2 id="auth-heading">Tài khoản · Thái</h2>
-      <div id="auth-root"><p>Chưa triển khai.</p></div>
+  <main id="main-content" class="workspace">
+    <div class="intro">
+      <h1>Đặt lịch khám</h1>
+      <p id="global-status" class="status" role="status" aria-live="polite">Đang kết nối…</p>
+    </div>
+    <section class="panel directory" aria-labelledby="directory-heading">
+      <h2 id="directory-heading" tabindex="-1">Tìm bác sĩ</h2>
+      <div id="directory-root"></div>
     </section>
-    <section aria-labelledby="directory-heading">
-      <h2 id="directory-heading">Bác sĩ và giờ trống · Huy</h2>
-      <div id="directory-root"><p>Chưa triển khai.</p></div>
+    <section class="panel account" aria-labelledby="auth-heading">
+      <h2 id="auth-heading" tabindex="-1">Tài khoản</h2>
+      <div id="auth-root"></div>
     </section>
-    <section aria-labelledby="booking-heading">
-      <h2 id="booking-heading">Đặt lịch · Đăng</h2>
-      <div id="booking-root"><p>Chưa triển khai.</p></div>
+    <section class="panel booking" aria-labelledby="booking-heading">
+      <h2 id="booking-heading" tabindex="-1">Xác nhận lịch khám</h2>
+      <div id="booking-root"></div>
     </section>
-    <section aria-labelledby="appointments-heading">
-      <h2 id="appointments-heading">Lịch của tôi · Đăng</h2>
-      <div id="appointments-root"><p>Chưa triển khai.</p></div>
+    <section class="panel appointments" aria-labelledby="appointments-heading">
+      <h2 id="appointments-heading" tabindex="-1">Lịch của tôi</h2>
+      <div id="appointments-root"></div>
     </section>
   </main>
-  <footer><p>HTML/CSS và trải nghiệm người dùng sẽ do Hương hoàn thiện. Chỉ dùng dữ liệu giả lập.</p></footer>
+  <footer class="site-footer">MedHealth sử dụng dữ liệu giả lập cho học phần.</footer>
 </body>
 </html>
