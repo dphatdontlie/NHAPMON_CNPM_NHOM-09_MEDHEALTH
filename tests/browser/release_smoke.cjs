@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const assert = require('node:assert/strict');
-const { mkdtemp, rm } = require('node:fs/promises');
+const { mkdir, mkdtemp, rm } = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -67,6 +67,40 @@ async function smoke(browser, { port, first_slot: firstSlot }) {
   await queue.getByRole('button', { name: 'Xác nhận lịch', exact: true }).click();
   await queue.getByRole('button', { name: 'Tiếp nhận', exact: true }).click();
   await queue.getByText('Đã tiếp nhận', { exact: true }).waitFor();
+  await desktop.getByRole('heading', { name: 'Bàn tiếp nhận', exact: true }).waitFor();
+  assert.equal(await desktop.getByRole('button', { name: 'Hàng đợi khám', exact: true }).getAttribute('aria-pressed'), 'true');
+
+  const doctorPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  doctorPage.on('pageerror', (error) => errors.push(error.message));
+  await doctorPage.goto(base + '/desktop');
+  await login(doctorPage, 'doctor@example.test');
+  await doctorPage.getByRole('heading', { name: 'Lịch khám của tôi', exact: true }).waitFor();
+  const assigned = doctorPage.locator('#operations-content article').filter({ hasText: code });
+  const startVisit = assigned.getByRole('button', { name: 'Bắt đầu khám', exact: true });
+  await startVisit.waitFor();
+  assert.equal(await startVisit.isDisabled(), true);
+  await assigned.getByText('Có thể bắt đầu khi đến giờ hẹn.').waitFor();
+  await doctorPage.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('pending');
+  await doctorPage.getByRole('button', { name: 'Lọc lịch khám', exact: true }).click();
+  await doctorPage.getByText('Không có lịch trong khoảng đã chọn.', { exact: true }).waitFor();
+  assert.equal(await assigned.count(), 0);
+  await doctorPage.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('checked_in');
+  await doctorPage.getByRole('button', { name: 'Lọc lịch khám', exact: true }).click();
+  await assigned.getByText('Đã tiếp nhận', { exact: true }).waitFor();
+
+  assert.equal(await doctorPage.getByRole('button', { name: 'Tiếp nhận', exact: true }).count(), 0);
+  assert.equal(await doctorPage.locator('.directory').isVisible(), false);
+
+  const adminPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  adminPage.on('pageerror', (error) => errors.push(error.message));
+  await adminPage.goto(base + '/desktop');
+  await login(adminPage, 'admin@example.test');
+  await adminPage.getByRole('heading', { name: 'Quản trị phòng khám', exact: true }).waitFor();
+  await adminPage.getByRole('button', { name: 'Tài khoản người dùng', exact: true }).click();
+  await adminPage.getByRole('button', { name: 'Tìm tài khoản', exact: true }).waitFor();
+  await adminPage.getByRole('button', { name: 'Báo cáo lịch khám', exact: true }).click();
+  await adminPage.getByRole('heading', { name: /Số lịch từ/ }).waitFor();
+  assert.equal(await adminPage.getByRole('button', { name: 'Báo cáo lịch khám', exact: true }).getAttribute('aria-pressed'), 'true');
 
   const web = await browser.newPage({
     viewport: { width: 1280, height: 900 }, storageState: await mobile.context().storageState(),
@@ -91,6 +125,22 @@ async function smoke(browser, { port, first_slot: firstSlot }) {
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
+  for (const page of [mobile, desktop, doctorPage, adminPage]) {
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Overflow at ' + width);
+    }
+  }
+
+  const screenshotDirectory = process.env.MEDHEALTH_UI_SCREENSHOTS;
+  if (screenshotDirectory) {
+    await mkdir(screenshotDirectory, { recursive: true });
+    await mobile.setViewportSize({ width: 390, height: 900 });
+    await mobile.evaluate(() => window.scrollTo(0, 0));
+    await doctorPage.screenshot({ path: path.join(screenshotDirectory, 'medhealth-bac-si.png') });
+    await mobile.screenshot({ path: path.join(screenshotDirectory, 'medhealth-benh-nhan-mobile.png') });
+  }
+
   const excluded = await mobile.request.get(base + '/api/v1/reception/appointments');
   assert.equal(excluded.status(), 403);
   await desktop.locator('#auth-root').getByRole('button', { name: 'Đăng xuất' }).click();
@@ -99,7 +149,7 @@ async function smoke(browser, { port, first_slot: firstSlot }) {
   assert.equal(expired.status(), 401);
 
   assert.deepEqual(errors, []);
-  console.log('PASS: Mobile placed, Desktop confirmed and checked in, Web and Mobile read the same appointment. Network replay, role/guest checks, manifests, workers and 360/1280 widths passed.');
+  console.log('PASS: Mobile placed, Desktop confirmed and checked in, Web and Mobile read the same appointment. Network replay, four roles, clinical status filters, manifests, workers and 360/768/1280 widths passed.');
 }
 
 async function main() {

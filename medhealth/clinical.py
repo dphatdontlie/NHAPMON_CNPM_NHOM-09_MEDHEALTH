@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from flask import Blueprint, jsonify, request
 
 from .access import audit, require_role
-from .appointments import APPOINTMENT_SELECT, _has_started, _positive_query
+from .appointments import APPOINTMENT_SELECT, APPOINTMENT_STATUS, STATUSES, _has_started, _positive_query
 from .auth import require_csrf
 from .commands import DEMO_TZ
 from .db import get_db, write_transaction
@@ -36,6 +36,12 @@ def staff_appointments(doctor_id=None):
     if doctor_id is not None:
         where.append('d.id = ?')
         params.append(doctor_id)
+    status = request.args.get('status')
+    if status is not None:
+        if status not in STATUSES:
+            raise invalid('status', 'Chọn trạng thái lịch hẹn hợp lệ.')
+        where.append(f'({APPOINTMENT_STATUS}) = ?')
+        params.append(status)
     page = _positive_query('page', 1, 2**31 - 1)
     size = _positive_query('page_size', 20, 50)
     query = APPOINTMENT_SELECT.replace('a.id,', 'a.id, u.full_name AS patient_name,', 1)

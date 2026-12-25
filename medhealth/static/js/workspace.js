@@ -9,7 +9,7 @@ const roles = {
   doctor: {
     label: 'Bác sĩ',
     title: 'Lịch khám của tôi',
-    description: 'Xem các lượt khám được phân công và ghi bệnh án.',
+    description: 'Lịch hẹn được phân công và bệnh án ngoại trú.',
   },
   admin: {
     label: 'Quản trị',
@@ -27,7 +27,7 @@ const patient = {
 export function initWorkspace() {
   const surface = document.body.dataset.surface;
   const menu = document.getElementById('workspace-nav');
-  const account = document.getElementById('workspace-account');
+  const accounts = [document.getElementById('workspace-account'), document.getElementById('patient-account')];
   const today = document.getElementById('workspace-today');
   const now = new Date();
   const dateFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -39,7 +39,9 @@ export function initWorkspace() {
 
   function updateLocation() {
     const localLinks = Array.from(menu.querySelectorAll('a[href^="#"]'));
-    const active = localLinks.find((link) => link.hash === window.location.hash) || localLinks[0];
+    const active = window.location.hash
+      ? localLinks.find((link) => link.hash === window.location.hash)
+      : localLinks[0];
     for (const link of localLinks) {
       if (link === active) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
@@ -64,8 +66,10 @@ export function initWorkspace() {
       ? 'Mở bàn làm việc để xử lý lịch và hồ sơ.'
       : content.description;
     document.title = 'MedHealth · ' + content.title;
-    account.textContent = user?.full_name || 'Đăng nhập';
-    account.title = user ? 'Tài khoản của ' + user.full_name : '';
+    for (const account of accounts) {
+      account.textContent = user?.full_name || 'Đăng nhập';
+      account.title = user ? 'Tài khoản của ' + user.full_name : '';
+    }
 
     let links;
     if (staffSpace) {

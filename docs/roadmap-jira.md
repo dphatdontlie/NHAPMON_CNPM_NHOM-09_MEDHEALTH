@@ -68,3 +68,16 @@ Các nhánh là bản nháp do Codex chuẩn bị, ghi mã ticket trong commit v
 - GitHub [PR #12](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/12) chứa đóng góp được ghi dưới Đăng và là nền đã tích hợp. Các phần mới của SCRUM-23–25 giữ người phụ trách hiện tại trong Jira mà không đổi tác giả PR hoặc commit cũ.
 
 Xem [kết quả kiểm thử](verification/release-demo.md) và [kịch bản trình bày](demo-walkthrough.md).
+
+
+## Thiết kế giao diện theo phần phụ trách
+
+| Thành viên | Nhánh giao diện | Phần thay đổi |
+| --- | --- | --- |
+| Hương | `jira/ui/huong-workspace-shell` | Điều hướng theo quyền, đăng nhập và bố cục dùng chung trên nhiều chiều rộng |
+| Hải | `jira/ui/hai-directory-and-history` | Bộ lọc bác sĩ, hồ sơ bác sĩ và cách đọc trạng thái lịch cá nhân |
+| Đăng | `jira/ui/dang-booking-selection` | Luồng chọn giờ và xác nhận đặt khám |
+| Huy | `jira/ui/huy-reception-and-admin` | Hàng đợi tiếp nhận, trạng thái, lý do từ chối và điều hướng quản trị |
+| Thái | `jira/ui/thai-clinical-records` | Giao diện bác sĩ, biểu mẫu bệnh án và điều hướng hồ sơ bệnh nhân |
+
+Các nhánh là bản thiết kế triển khai có AI hỗ trợ theo phân công. Nhóm có thể kiểm tra lại bốn vai trò và kích thước 360, 768, 1280 px qua `tests/browser/release_smoke.cjs`.

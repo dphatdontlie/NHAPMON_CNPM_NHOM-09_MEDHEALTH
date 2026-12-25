@@ -1,5 +1,5 @@
 import { apiFetch, getCurrentUser } from './auth.js';
-import { announce, button, field, handleForm, localTime, node } from './workspace-ui.js';
+import { announce, button, field, handleForm, node, selectField } from './workspace-ui.js';
 
 export const labels = {
   pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', checked_in: 'Đã tiếp nhận',
@@ -74,36 +74,50 @@ function createQueue(root, role) {
   const filter = node('form', '', 'queue-filter');
   const day = field('Ngày khám', 'date', 'date');
   const dayInput = day.querySelector('input');
+  const stateFilter = selectField('Trạng thái', 'status', [
+    ['', 'Tất cả trạng thái'],
+    ...Object.entries(labels),
+  ]);
+  const stateSelect = stateFilter.querySelector('select');
+  stateSelect.setAttribute('aria-label', 'Trạng thái');
   const filters = node('div', '', 'filter-actions');
   const summary = announce();
   const items = node('div', '', 'queue-list');
+  const columnHeadings = node('div', '', 'queue-head');
+  columnHeadings.setAttribute('aria-hidden', 'true');
+  columnHeadings.hidden = true;
+  for (const label of ['Giờ khám', 'Bệnh nhân', 'Trạng thái và thao tác']) columnHeadings.append(node('span', label));
   const feedback = announce();
   feedback.dataset.kind = 'error';
   const pagination = node('nav', '', 'list-navigation');
   pagination.setAttribute('aria-label', 'Phân trang lịch khám');
   let requestNumber = 0;
   let page = 1;
-  filters.append(button('Lọc theo ngày', null, 'submit'), button('Tất cả ngày', () => {
+  filters.append(button('Lọc lịch khám', null, 'submit'), button('Xóa bộ lọc', () => {
     dayInput.value = '';
+    stateSelect.value = '';
     page = 1;
     feedback.textContent = '';
     void load();
   }));
-  filter.append(day, filters);
-  root.append(filter, feedback, summary, items, pagination);
+  filter.append(day, stateFilter, filters);
+  root.append(filter, feedback, summary, columnHeadings, items, pagination);
 
   async function load(focusId) {
     const request = ++requestNumber;
     items.setAttribute('aria-busy', 'true');
+    columnHeadings.hidden = true;
     summary.textContent = 'Đang tải lịch…';
     items.replaceChildren();
     pagination.replaceChildren();
     const params = new URLSearchParams({ page });
     if (dayInput.value) params.set('date', dayInput.value);
+    if (stateSelect.value) params.set('status', stateSelect.value);
     try {
       const data = await apiFetch('/' + role + '/appointments?' + params);
       if (request !== requestNumber) return;
       summary.textContent = data.items.length ? data.items.length + ' lượt khám trên trang ' + page : '';
+      columnHeadings.hidden = !data.items.length;
       if (!data.items.length) items.append(node('p', 'Không có lịch trong khoảng đã chọn.', 'empty-state'));
       for (const appointment of data.items) items.append(row(appointment));
       if (page > 1) pagination.append(button('Trang trước', () => { page--; void load(); }));
@@ -130,8 +144,9 @@ function createQueue(root, role) {
     const identity = node('div');
     const name = node('h3', appointment.patient_name);
     name.tabIndex = -1;
-    identity.append(name, node('p', appointment.doctor_name, 'secondary-text'),
-      node('p', appointment.reason), node('p', appointment.code, 'queue-code'));
+    identity.append(name);
+    if (role === 'reception') identity.append(node('p', appointment.doctor_name, 'secondary-text'));
+    identity.append(node('p', appointment.reason), node('p', appointment.code, 'queue-code'));
     const actions = node('div', '', 'queue-item-actions');
     const status = node('p', labels[appointment.status] || appointment.status, 'appointment-status');
     status.dataset.state = appointment.status;
@@ -181,7 +196,17 @@ function createQueue(root, role) {
       panel.append(details);
     }
     if (role === 'reception' && appointment.status === 'confirmed') actions.append(action('Tiếp nhận', 'check-in'));
-    if (role === 'doctor' && appointment.status === 'checked_in') actions.append(action('Bắt đầu khám', 'start'));
+    if (role === 'doctor' && appointment.status === 'checked_in') {
+      const startVisit = action('Bắt đầu khám', 'start');
+      const availableAt = Date.parse(appointment.start_at);
+      if (availableAt > Date.now()) {
+        startVisit.disabled = true;
+        const hint = node('small', 'Có thể bắt đầu khi đến giờ hẹn.', 'secondary-text');
+        hint.id = 'visit-start-' + appointment.id;
+        startVisit.setAttribute('aria-describedby', hint.id);
+        actions.append(startVisit, hint);
+      } else actions.append(startVisit);
+    }
     if (role === 'doctor' && appointment.status === 'in_progress') actions.append(action('Hoàn tất lượt khám', 'complete'));
     if (role === 'doctor' && ['in_progress', 'completed'].includes(appointment.status)) {
       const editor = node('div', '', 'encounter-editor');
@@ -249,8 +274,15 @@ export function initOperations(extra = {}) {
       try { await render(content); }
       catch (error) { if (revision === current) content.replaceChildren(announce(error.message)); }
     }
-    nav.append(...controls.map(([control]) => control));
-    if (controls.length) void open(...controls[0]);
+    if (controls.length === 1) {
+      view.replaceChildren(node('h2', queue));
+      const content = node('div');
+      view.append(content);
+      controls[0][1](content);
+    } else if (controls.length) {
+      nav.append(...controls.map(([control]) => control));
+      void open(...controls[0]);
+    }
   }
 
   window.addEventListener('medhealth:auth-changed', sync);
