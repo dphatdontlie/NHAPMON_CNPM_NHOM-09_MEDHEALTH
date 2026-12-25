@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import re
 from uuid import uuid4
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from . import auth
 from .access import audit, require_role
@@ -12,7 +12,7 @@ from .db import get_db, write_transaction
 from .errors import APIError
 from .reminders import appointment_changed
 from .time_utils import utc_text
-from .validation import body_fields, integer, version_conflict
+from .validation import body_fields, integer, text, version_conflict
 
 appointments_bp = Blueprint('appointments', __name__, url_prefix='/api/v1/appointments')
 
@@ -150,14 +150,14 @@ def _positive_query(name, default, maximum):
 
 @appointments_bp.get('/mine')
 def my_appointments():
-    user = auth.require_user()
+    user_id, _ = require_role('patient')
     page = _positive_query('page', 1, 2**31 - 1)
     page_size = _positive_query('page_size', 10, 50)
     status = request.args.get('status')
     if status is not None and status not in STATUSES:
         raise APIError(400, 'VALIDATION_ERROR', 'Trạng thái không hợp lệ.', {'status': 'Chọn một trạng thái lịch hẹn hợp lệ.'})
     clause = ' WHERE a.user_id = ?'
-    params = [user['id']]
+    params = [user_id]
     if status is not None:
         clause += f' AND ({APPOINTMENT_STATUS}) = ?'
         params.append(status)
@@ -179,56 +179,92 @@ def my_appointments():
 
 @appointments_bp.post('/<int:appointment_id>/cancel')
 def cancel_appointment(appointment_id):
-    user = auth.require_user()
+    user_id, _ = require_role('patient')
     auth.require_csrf()
+    body = body_fields('reason', 'version') if request.data else {}
+    reason = text(body.get('reason', ''), 'reason', 500, required=False)
+    if 'version' in body:
+        integer(body['version'], 'version')
     if appointment_id > 2**63 - 1:
         raise APIError(404, 'APPOINTMENT_NOT_FOUND', 'Không tìm thấy lịch hẹn.')
     with write_transaction() as connection:
-        result = _appointment(connection, appointment_id, user['id'])
+        user_id, _ = require_role('patient')
+        result = _appointment(connection, appointment_id, user_id)
         if result['status'] == 'cancelled':
             return jsonify(data={'appointment': result})
         if result['status'] not in ('pending', 'confirmed'):
             raise APIError(409, 'STATUS_CONFLICT', 'Không thể hủy lịch ở trạng thái hiện tại.')
+        if 'version' in body and result['version'] != body['version']:
+            raise version_conflict()
         now = datetime.now(timezone.utc)
-        if _has_started(result['start_at'], now):
-            raise APIError(409, 'CANCEL_TOO_LATE', 'Đã đến giờ khám, không thể hủy lịch này.')
+        if _past_change_deadline(result['start_at'], now):
+            raise APIError(409, 'CANCEL_TOO_LATE', 'Đã hết hạn hủy lịch này.')
         connection.execute("UPDATE appointments SET status = 'cancelled', workflow_status = NULL, version = version + 1, cancelled_at = ? WHERE id = ? AND user_id = ?",
-                           (utc_text(now), appointment_id, user['id']))
+                           (utc_text(now), appointment_id, user_id))
+        _record_change(connection, appointment_id, 'cancelled', result['slot_id'], None, reason, now)
+        audit(connection, user_id, 'appointment.cancelled', 'appointment', appointment_id)
         appointment_changed(connection, appointment_id, 'cancelled')
-        result = _appointment(connection, appointment_id, user['id'])
+        result = _appointment(connection, appointment_id, user_id)
     return jsonify(data={'appointment': result})
+
+
+def _past_change_deadline(start_at, now):
+    lead = timedelta(minutes=current_app.config['PATIENT_CHANGE_CUTOFF_MINUTES'])
+    return _has_started(start_at, now + lead)
+
+
+def _record_change(connection, appointment_id, action, old_slot, new_slot, reason, now):
+    return connection.execute(
+        '''INSERT INTO appointment_changes (appointment_id, action, old_slot_id, new_slot_id, reason, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)''',
+        (appointment_id, action, old_slot, new_slot, reason, utc_text(now)),
+    )
 
 
 @appointments_bp.get('/<int:appointment_id>')
 def appointment_detail(appointment_id):
     user_id, _ = require_role('patient')
-    return jsonify(data={'appointment': _appointment(get_db(), appointment_id, user_id)})
+    connection = get_db()
+    appointment = _appointment(connection, appointment_id, user_id)
+    history = connection.execute(
+        '''SELECT action, old_slot_id, new_slot_id, reason, created_at FROM appointment_changes
+           WHERE appointment_id = ? ORDER BY id DESC LIMIT 50''',
+        (appointment_id,),
+    )
+    return jsonify(data={'appointment': appointment, 'changes': [dict(row) for row in history]})
 
 
 @appointments_bp.post('/<int:appointment_id>/reschedule')
 def reschedule(appointment_id):
     user_id, _ = require_role('patient')
     auth.require_csrf()
-    body = body_fields('slot_id', 'version')
+    body = body_fields('slot_id', 'version', 'reason')
+    reason = text(body.get('reason', ''), 'reason', 500, required=False)
     slot_id = integer(body.get('slot_id'), 'slot_id')
     version = integer(body.get('version'), 'version')
     key = request.headers.get('Idempotency-Key', '')
     if not re.fullmatch(r'[A-Za-z0-9._:-]{1,128}', key):
         raise APIError(400, 'VALIDATION_ERROR', 'Cần mã yêu cầu đổi lịch hợp lệ.')
     with write_transaction() as connection:
+        user_id, _ = require_role('patient')
         current = _appointment(connection, appointment_id, user_id)
         previous = connection.execute(
             'SELECT appointment_id, slot_id, version FROM reschedule_requests WHERE user_id = ? AND request_key = ?',
             (user_id, key),
         ).fetchone()
         if previous is not None:
-            if tuple(previous) != (appointment_id, slot_id, version):
+            recorded = connection.execute(
+                '''SELECT reason FROM appointment_changes WHERE appointment_id = ? AND action = 'rescheduled'
+                   AND id = (SELECT history_id FROM reschedule_requests WHERE user_id = ? AND request_key = ?)''',
+                (appointment_id, user_id, key),
+            ).fetchone()
+            if tuple(previous) != (appointment_id, slot_id, version) or (recorded and recorded['reason'] != reason):
                 raise APIError(409, 'IDEMPOTENCY_CONFLICT', 'Mã yêu cầu đã dùng cho thông tin khác.')
             return jsonify(data={'appointment': current})
         if current['version'] != version:
             raise version_conflict()
         now = datetime.now(timezone.utc)
-        if current['status'] not in ('pending', 'confirmed') or _has_started(current['start_at'], now):
+        if current['status'] not in ('pending', 'confirmed') or _past_change_deadline(current['start_at'], now):
             raise APIError(409, 'RESCHEDULE_NOT_ALLOWED', 'Lịch hiện tại không còn được phép đổi.')
         if current['slot_id'] == slot_id:
             raise APIError(409, 'SAME_SLOT', 'Chọn khung giờ khác với lịch hiện tại.')
@@ -237,8 +273,9 @@ def reschedule(appointment_id):
             "UPDATE appointments SET slot_id = ?, workflow_status = 'pending', version = version + 1 WHERE id = ?",
             (slot_id, appointment_id),
         )
-        connection.execute('INSERT INTO reschedule_requests VALUES (?, ?, ?, ?, ?)',
-                           (user_id, key, appointment_id, slot_id, version))
+        change = _record_change(connection, appointment_id, 'rescheduled', current['slot_id'], slot_id, reason, now)
+        connection.execute('INSERT INTO reschedule_requests VALUES (?, ?, ?, ?, ?, ?)',
+                           (user_id, key, appointment_id, slot_id, version, change.lastrowid))
         appointment_changed(connection, appointment_id, 'rescheduled')
         audit(connection, user_id, 'appointment.rescheduled', 'appointment', appointment_id)
         result = _appointment(connection, appointment_id, user_id)

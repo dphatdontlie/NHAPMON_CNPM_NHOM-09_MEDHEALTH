@@ -215,6 +215,23 @@ function renderMine() {
     };
     card.append(element('p', `Trạng thái: ${statusLabel[appointment.status] || appointment.status}`));
     if (appointment.decision_reason) card.append(element('p', appointment.decision_reason));
+    const detail = element('div');
+    const showDetail = element('button', 'Chi tiết lịch', 'button-secondary');
+    showDetail.type = 'button';
+    showDetail.addEventListener('click', async () => {
+      showDetail.disabled = true;
+      try {
+        const data = await apiFetch('/appointments/' + appointment.id);
+        detail.replaceChildren();
+        if (!data.changes.length) detail.append(element('p', 'Lịch chưa từng được đổi hoặc hủy.'));
+        for (const change of data.changes) {
+          const label = change.action === 'cancelled' ? 'Hủy' : 'Đổi khung giờ';
+          detail.append(element('p', [label, timeText(change.created_at), change.reason].filter(Boolean).join(' · ')));
+        }
+      } catch (error) { detail.replaceChildren(notice(error.message, true)); }
+      finally { showDetail.disabled = false; }
+    });
+    card.append(showDetail, detail);
     card.append(element('p', `Lý do: ${appointment.reason}`));
     if (['pending', 'confirmed'].includes(appointment.status) && new Date(appointment.start_at).getTime() > Date.now()) {
       if (state.confirming === appointment.id) {
@@ -306,7 +323,9 @@ async function cancelAppointment(appointment) {
   state.cancelling = appointment.id;
   renderMine();
   try {
-    await apiFetch(`/appointments/${appointment.id}/cancel`, { method: 'POST' });
+    await apiFetch(`/appointments/${appointment.id}/cancel`, {
+      method: 'POST', body: JSON.stringify({ version: appointment.version }),
+    });
     if (epoch !== state.epoch) return;
     state.confirming = null;
     emitChanged(appointment.slot_id);
