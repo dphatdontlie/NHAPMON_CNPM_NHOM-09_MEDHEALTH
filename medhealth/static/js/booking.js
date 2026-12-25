@@ -44,9 +44,16 @@ function renderBooking() {
     return;
   }
   const { slot, doctor } = state.selection;
-  bookingRoot.append(element('p', `${doctor.full_name} · ${timeText(slot.start_at)} (UTC+7)`));
+  const selection = element('div', undefined, 'booking-selection');
+  const time = element('time', timeText(slot.start_at) + ' (UTC+7)');
+  time.dateTime = slot.start_at;
+  selection.append(element('strong', doctor.full_name), time);
+  if (doctor.facility) selection.append(element('small', doctor.facility, 'secondary-text'));
+  bookingRoot.append(selection);
   if (!state.user) {
-    bookingRoot.append(notice('Vui lòng đăng nhập ở phần Tài khoản trước khi xác nhận đặt lịch.'));
+    const signIn = element('a', 'Đăng nhập để đặt lịch', 'context-link');
+    signIn.href = '#auth-heading';
+    bookingRoot.append(signIn);
     return;
   }
   const form = element('form');
@@ -66,9 +73,9 @@ function renderBooking() {
     bookingRoot.append(element('p', 'Đổi lịch ' + state.reschedule.code), confirm, back);
     return;
   }
-  const label = element('label', 'Lý do khám (1–500 ký tự)');
+  const label = element('label', 'Lý do khám (1–500 ký tự)', 'field-title');
   label.htmlFor = 'booking-reason';
-  const reason = element('textarea', undefined, 'form-field');
+  const reason = element('textarea');
   reason.id = 'booking-reason';
   reason.name = 'reason';
   reason.rows = 3;
@@ -77,7 +84,7 @@ function renderBooking() {
   reason.value = state.reason;
   reason.disabled = state.submitting;
   reason.addEventListener('input', () => { state.reason = reason.value; });
-  const hint = element('p', 'Chỉ nhập dữ liệu giả lập cho buổi demo. Giờ và số chỗ sẽ được server kiểm tra lại.');
+  const hint = element('p', 'Chỉ nhập thông tin giả lập cho bản demo.', 'secondary-text');
   hint.id = 'booking-hint';
   reason.setAttribute('aria-describedby', hint.id);
   const submit = element('button', state.submitting ? 'Đang gửi yêu cầu…' : 'Xác nhận đặt lịch', 'button-primary');
@@ -294,7 +301,7 @@ function renderMine() {
 }
 
 async function loadMine() {
-  if (!state.user) { renderMine(); return; }
+  if (!state.user || (state.user.role && state.user.role !== 'patient')) { renderMine(); return; }
   const epoch = state.epoch;
   const requestId = ++state.listRequest;
   state.loading = true;
