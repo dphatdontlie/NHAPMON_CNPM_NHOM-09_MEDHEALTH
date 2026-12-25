@@ -34,7 +34,8 @@ def test_schema_and_connection_settings(app):
     with app.app_context():
         connection = get_db()
         names = {row['name'] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert names == {'users', 'web_sessions', 'specialties', 'doctors', 'slots', 'appointments', 'booking_requests'}
+        assert {'users', 'web_sessions', 'specialties', 'doctors', 'slots', 'appointments', 'booking_requests',
+                'schema_migrations', 'account_access', 'audit_events'} <= names
         assert connection.isolation_level is None
         assert connection.execute('PRAGMA foreign_keys').fetchone()[0] == 1
         assert connection.execute('PRAGMA busy_timeout').fetchone()[0] == 5000

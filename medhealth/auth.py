@@ -41,7 +41,9 @@ def _session():
 
 def _user(user_id):
     return get_db().execute(
-        'SELECT id, full_name, email_normalized FROM users WHERE id = ?', (user_id,),
+        '''SELECT u.id, u.full_name, u.email_normalized FROM users u
+           LEFT JOIN account_access acl ON acl.user_id = u.id
+           WHERE u.id = ? AND coalesce(acl.active, 1) = 1''', (user_id,),
     ).fetchone()
 
 
@@ -187,7 +189,9 @@ def login():
     _, email, password = _credentials()
     reservation = _reserve_login()
     row = get_db().execute(
-        'SELECT id, password_hash FROM users WHERE email_normalized = ?', (email,),
+        '''SELECT u.id, u.password_hash FROM users u
+           LEFT JOIN account_access acl ON acl.user_id = u.id
+           WHERE u.email_normalized = ? AND coalesce(acl.active, 1) = 1''', (email,),
     ).fetchone()
     valid = check_password_hash(row['password_hash'] if row else DUMMY_HASH, password)
     if row is None or not valid:
@@ -197,6 +201,8 @@ def login():
         session = require_csrf()
         connection.execute('DELETE FROM web_sessions WHERE token_hash = ?', (session['token_hash'],))
         user = _user(row['id'])
+        if user is None:
+            raise APIError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.')
         sid, token = issue_session(user['id'])
     return _session_response(sid, token, user)
 
