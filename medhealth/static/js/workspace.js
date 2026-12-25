@@ -39,7 +39,9 @@ export function initWorkspace() {
 
   function updateLocation() {
     const localLinks = Array.from(menu.querySelectorAll('a[href^="#"]'));
-    const active = localLinks.find((link) => link.hash === window.location.hash) || localLinks[0];
+    const active = window.location.hash
+      ? localLinks.find((link) => link.hash === window.location.hash)
+      : localLinks[0];
     for (const link of localLinks) {
       if (link === active) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
