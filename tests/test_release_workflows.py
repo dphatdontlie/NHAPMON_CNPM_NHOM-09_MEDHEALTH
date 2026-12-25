@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
+
 import pytest
 from werkzeug.security import generate_password_hash
 
 from medhealth.access import change_access
 from medhealth.db import get_db, write_transaction
+from medhealth.reminders import send_due
 
 
 def data(response, expected=200):
@@ -108,3 +111,48 @@ def test_access_revocation_and_role_changes_are_server_enforced(accounts):
     csrf = data(patient.get('/api/v1/auth/csrf'))['csrf_token']
     assert patient.post('/api/v1/auth/login', headers={'X-CSRF-Token': csrf},
                         json={'email': 'patient@example.test', 'password': 'test-password-medhealth'}).status_code == 401
+
+
+def test_reminders_are_deduplicated_and_inbox_is_private(seeded_app, accounts):
+    patient, csrf, _ = accounts('patient')
+    reception, reception_csrf, _ = accounts('reception')
+    other, other_csrf, _ = accounts('other')
+    data(patient.patch('/api/v1/me/notification-preferences', headers=csrf, json={'enabled': True, 'lead_minutes': 60}))
+    created = data(patient.post('/api/v1/appointments', headers={**csrf, 'Idempotency-Key': 'new'},
+                                json={'slot_id': 1, 'reason': 'Demo'}), 201)['appointment']
+    appointment = '/api/v1/appointments/' + str(created['id'])
+    due = datetime.fromisoformat(created['start_at']) - timedelta(minutes=30)
+    with seeded_app.app_context():
+        assert send_due(due) == 0
+    data(reception.post(appointment + '/confirm', headers=reception_csrf, json={'version': 1}))
+    with seeded_app.app_context():
+        assert send_due(due) == 1
+        assert send_due(due) == 0
+    notifications = '/api/v1/me/notifications'
+    inbox = data(patient.get(notifications))
+    assert inbox['unread'] == 3
+    reminder = [row for row in inbox['items'] if row['kind'] == 'appointment_reminder'][0]
+    path = notifications + f"/{reminder['id']}/read"
+    assert other.post(path, headers=other_csrf).status_code == 404
+    assert data(patient.post(path, headers=csrf)) == data(patient.post(path, headers=csrf))
+    assert data(patient.get(notifications + '?unread_only=1'))['unread'] == 2
+
+
+def test_backup_round_trip_preserves_accounts_and_revokes_sessions(seeded_app, accounts, tmp_path):
+    accounts('patient')
+    runner = seeded_app.test_cli_runner()
+    backup = tmp_path / 'backup.sqlite'
+    restore = tmp_path / 'restored.sqlite'
+    result = runner.invoke(args=['backup-db', str(backup)])
+    assert result.exit_code == 0, result.output
+    assert runner.invoke(args=['backup-db', str(backup)]).exit_code != 0
+    result = runner.invoke(args=['restore-demo-db', str(backup), str(restore)])
+    assert result.exit_code == 0, result.output
+
+    from medhealth import create_app
+
+    restored = create_app({'TESTING': True, 'DATABASE': str(restore)})
+    with restored.app_context():
+        assert get_db().execute('SELECT count(*) FROM users').fetchone()[0] == 6
+        assert get_db().execute('SELECT count(*) FROM web_sessions').fetchone()[0] == 0
+    assert restored.test_cli_runner().invoke(args=['upgrade-db']).exit_code == 0
