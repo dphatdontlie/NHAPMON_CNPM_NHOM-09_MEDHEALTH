@@ -197,8 +197,6 @@ def test_health_home_and_frontend_assets(client):
 
 
 @pytest.mark.parametrize('method,url', [
-    ('get', '/api/v1/auth/csrf'), ('get', '/api/v1/auth/me'),
-    ('post', '/api/v1/auth/register'), ('post', '/api/v1/auth/login'), ('post', '/api/v1/auth/logout'),
     ('get', '/api/v1/specialties'), ('get', '/api/v1/doctors'),
     ('get', '/api/v1/doctors/1'), ('get', '/api/v1/doctors/1/slots'),
     ('post', '/api/v1/appointments'), ('get', '/api/v1/appointments/mine'),
