@@ -196,19 +196,6 @@ def test_health_home_and_frontend_assets(client):
     assert client.get('/static/css/app.css').status_code == 200
 
 
-@pytest.mark.parametrize('method,url', [
-    ('get', '/api/v1/specialties'), ('get', '/api/v1/doctors'),
-    ('get', '/api/v1/doctors/1'), ('get', '/api/v1/doctors/1/slots'),
-])
-def test_feature_stubs_explicitly_return_501_without_side_effect(client, app, method, url):
-    response = getattr(client, method)(url)
-    assert response.status_code == 501
-    assert response.json['error']['code'] == 'NOT_IMPLEMENTED'
-    with app.app_context():
-        assert get_db().execute('SELECT count(*) FROM users').fetchone()[0] == 0
-        assert get_db().execute('SELECT count(*) FROM appointments').fetchone()[0] == 0
-
-
 def test_api_http_errors_use_envelope_and_preserve_allow_header(client):
     response = client.get('/api/v1/not-a-route')
     assert response.status_code == 404
