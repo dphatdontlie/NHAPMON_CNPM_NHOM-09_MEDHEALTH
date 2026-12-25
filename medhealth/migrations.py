@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from .db import write_transaction
@@ -24,3 +25,14 @@ def upgrade(connection):
             if statement.strip():
                 raise ValueError(f'Incomplete SQL: {migration.name}')
             connection.execute('INSERT INTO schema_migrations VALUES (?)', (migration.name,))
+
+
+def database_needs_upgrade(path):
+    with closing(sqlite3.connect(Path(path).as_uri() + '?mode=ro', uri=True)) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'schema_migrations' AND type = 'table'",
+        ).fetchone()
+        if not exists:
+            return True
+        applied = {row[0] for row in connection.execute('SELECT name FROM schema_migrations')}
+        return any(file.name not in applied for file in migration_files())

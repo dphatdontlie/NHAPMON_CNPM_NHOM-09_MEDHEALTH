@@ -6,6 +6,7 @@ from werkzeug.exceptions import HTTPException
 
 from .config import load_config
 from .errors import APIError
+from .migrations import database_needs_upgrade
 
 
 def create_app(test_config=None):
@@ -34,10 +35,13 @@ def create_app(test_config=None):
 
     @app.get('/api/v1/health')
     def health():
+        path = app.config['DATABASE']
+        initialized = db.database_is_initialized(path)
         return jsonify(data={
             'status': 'ok',
-            'stage': 'foundation',
-            'database_initialized': db.database_is_initialized(app.config['DATABASE']),
+            'stage': 'medhealth-demo',
+            'database_initialized': initialized,
+            'database_upgrade_required': initialized and database_needs_upgrade(path),
         })
 
     @app.errorhandler(APIError)

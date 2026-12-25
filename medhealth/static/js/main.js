@@ -17,6 +17,11 @@ async function bootstrap() {
     return;
   }
 
+  if (data.database_upgrade_required) {
+    setGlobalStatus('Chạy upgrade-db để cập nhật cơ sở dữ liệu hiện có, rồi tải lại trang.', 'error');
+    return;
+  }
+
   await initAuth();
   const results = await Promise.allSettled([
     Promise.resolve().then(initDirectory),
