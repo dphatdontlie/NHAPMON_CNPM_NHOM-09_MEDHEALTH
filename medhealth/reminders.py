@@ -1,6 +1,9 @@
+import sqlite3
 from datetime import datetime, timezone
+from time import sleep
 
 import click
+from flask import current_app
 from flask.cli import with_appcontext
 
 from .db import write_transaction
@@ -63,7 +66,21 @@ def send_due(now=None):
 
 
 @click.command('run-reminders')
+@click.option('--attempts', type=click.IntRange(1, 5), default=3, show_default=True)
 @with_appcontext
-def run_reminders():
+def run_reminders(attempts):
     """Deliver due reminders to the in-app inbox."""
-    click.echo(f'Đã gửi {send_due()} thông báo trong ứng dụng.')
+    for attempt in range(1, attempts + 1):
+        try:
+            count = send_due()
+        except sqlite3.OperationalError as error:
+            code = getattr(error, 'sqlite_errorcode', 0)
+            transient = (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+            if not transient or attempt == attempts:
+                current_app.logger.error('Reminder batch failed on attempt %d', attempt)
+                raise click.ClickException('Không thể gửi nhắc. Chưa ghi một phần của lượt gửi.') from error
+            current_app.logger.warning('Reminder batch busy on attempt %d', attempt)
+            sleep(0.2 * attempt)
+        else:
+            click.echo(f'Đã gửi {count} thông báo trong ứng dụng.')
+            return
