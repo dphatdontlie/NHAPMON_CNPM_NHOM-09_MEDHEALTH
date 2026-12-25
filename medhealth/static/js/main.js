@@ -6,6 +6,7 @@ import { accountsPanel, catalogPanel } from './admin-ui.js';
 import { schedulePanel } from './schedule-ui.js';
 import { initOperations } from './operations.js';
 import { initPatientTools } from './patient.js';
+import { initWorkspace } from './workspace.js';
 import { setGlobalStatus } from './ui.js';
 
 async function bootstrap() {
@@ -23,6 +24,7 @@ async function bootstrap() {
   }
 
   await initAuth();
+  initWorkspace();
   const results = await Promise.allSettled([
     Promise.resolve().then(initDirectory),
     Promise.resolve().then(initBooking),

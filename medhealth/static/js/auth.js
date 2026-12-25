@@ -82,7 +82,10 @@ function render(root, registering = false, notice = '') {
         logout.disabled = false;
       }
     });
-    root.append(name, logout, status);
+    const session = document.createElement('div');
+    session.className = 'account-session';
+    session.append(name, logout, status);
+    root.append(session);
     return;
   }
 
