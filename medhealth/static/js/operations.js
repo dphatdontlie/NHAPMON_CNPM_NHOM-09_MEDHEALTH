@@ -54,77 +54,133 @@ async function encounterEditor(container, appointment) {
   }
 }
 
+const visitTime = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok',
+});
+const visitDay = new Intl.DateTimeFormat('vi-VN', {
+  weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Bangkok',
+});
+
 function createQueue(root, role) {
-  const filter = node('form');
+  const filter = node('form', '', 'queue-filter');
   const day = field('Ngày khám', 'date', 'date');
-  const items = node('div');
+  const dayInput = day.querySelector('input');
+  const filters = node('div', '', 'filter-actions');
+  const summary = announce();
+  const items = node('div', '', 'queue-list');
   const feedback = announce();
-  const navigation = node('nav');
-  navigation.setAttribute('aria-label', 'Phân trang hàng đợi');
+  feedback.dataset.kind = 'error';
+  const pagination = node('nav', '', 'list-navigation');
+  pagination.setAttribute('aria-label', 'Phân trang lịch khám');
   let requestNumber = 0;
   let page = 1;
-  filter.append(day, button('Lọc theo ngày', null, 'submit'));
-  root.append(filter, feedback, items, navigation);
+  filters.append(button('Lọc theo ngày', null, 'submit'), button('Tất cả ngày', () => {
+    dayInput.value = '';
+    page = 1;
+    feedback.textContent = '';
+    void load();
+  }));
+  filter.append(day, filters);
+  root.append(filter, feedback, summary, items, pagination);
 
-  async function load() {
+  async function load(focusId) {
     const request = ++requestNumber;
-    items.replaceChildren(announce('Đang tải lịch…'));
-    navigation.replaceChildren();
-    const date = day.querySelector('input').value;
+    items.setAttribute('aria-busy', 'true');
+    summary.textContent = 'Đang tải lịch…';
+    items.replaceChildren();
+    pagination.replaceChildren();
     const params = new URLSearchParams({ page });
-    if (date) params.set('date', date);
+    if (dayInput.value) params.set('date', dayInput.value);
     try {
       const data = await apiFetch('/' + role + '/appointments?' + params);
       if (request !== requestNumber) return;
-      items.replaceChildren();
-      for (const appointment of data.items) items.append(card(appointment));
-      if (!data.items.length) items.append(node('p', 'Không có lịch trong khoảng đã chọn.'));
-      if (page > 1) navigation.append(button('Trang trước', () => { page--; void load(); }));
-      if (data.has_more) navigation.append(button('Trang sau', () => { page++; void load(); }));
+      summary.textContent = data.items.length ? data.items.length + ' lượt khám trên trang ' + page : '';
+      if (!data.items.length) items.append(node('p', 'Không có lịch trong khoảng đã chọn.', 'empty-state'));
+      for (const appointment of data.items) items.append(row(appointment));
+      if (page > 1) pagination.append(button('Trang trước', () => { page--; void load(); }));
+      if (data.has_more) pagination.append(button('Trang sau', () => { page++; void load(); }));
+      if (focusId) items.querySelector('[data-visit-id="' + focusId + '"] h3')?.focus();
     } catch (error) {
-      if (request === requestNumber) items.replaceChildren(announce(error.message));
+      if (request !== requestNumber) return;
+      summary.textContent = error.message;
+      items.append(button('Tải lại lịch khám', () => void load()));
+    } finally {
+      if (request === requestNumber) items.setAttribute('aria-busy', 'false');
     }
   }
 
-  function card(appointment) {
-    const panel = node('article', '', 'card');
-    const reason = field('Lý do từ chối', 'reason', 'text');
-    reason.querySelector('input').maxLength = 500;
-    panel.append(
-      node('h3', appointment.patient_name),
-      node('p', [appointment.code, appointment.doctor_name, localTime(appointment.start_at)].join(' · ')),
-      node('p', labels[appointment.status]),
-      node('p', appointment.reason),
-    );
-    function action(label, endpoint, rejected = false) {
-      return button(label, async (event) => {
-        event.target.disabled = true;
-        const body = { version: appointment.version };
-        if (rejected) body.reason = reason.querySelector('input').value;
-        feedback.textContent = '';
-        try {
-          await apiFetch('/appointments/' + appointment.id + '/' + endpoint, { method: 'POST', body: JSON.stringify(body) });
-          await load();
-        } catch (error) {
-          feedback.textContent = error.message;
-          event.target.disabled = false;
-          if (error.code === 'VERSION_CONFLICT') await load();
-        }
-      });
+  function row(appointment) {
+    const panel = node('article', '', 'queue-row');
+    panel.dataset.visitId = appointment.id;
+    const start = new Date(appointment.start_at);
+    const timing = node('div');
+    const time = node('time', visitTime.format(start), 'queue-time');
+    time.dateTime = appointment.start_at;
+    timing.append(time, node('p', visitDay.format(start), 'queue-date'));
+
+    const identity = node('div');
+    const name = node('h3', appointment.patient_name);
+    name.tabIndex = -1;
+    identity.append(name, node('p', appointment.doctor_name, 'secondary-text'),
+      node('p', appointment.reason), node('p', appointment.code, 'queue-code'));
+    const actions = node('div', '', 'queue-item-actions');
+    const status = node('p', labels[appointment.status] || appointment.status, 'appointment-status');
+    status.dataset.state = appointment.status;
+    actions.append(status);
+    panel.append(timing, identity, actions);
+
+    async function update(endpoint, values = {}) {
+      const controls = [...panel.querySelectorAll('button')].filter((control) => !control.disabled);
+      controls.forEach((control) => { control.disabled = true; });
+      feedback.textContent = '';
+      try {
+        await apiFetch('/appointments/' + appointment.id + '/' + endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ ...values, version: appointment.version }),
+        });
+        await load(appointment.id);
+      } catch (error) {
+        feedback.textContent = error.message;
+        if (error.code === 'VERSION_CONFLICT') await load(appointment.id);
+      } finally {
+        controls.forEach((control) => { control.disabled = false; });
+      }
+    }
+
+    function action(label, endpoint) {
+      const control = button(label, () => void update(endpoint));
+      control.className = 'button-primary';
+      return control;
     }
 
     if (role === 'reception' && appointment.status === 'pending') {
-      panel.append(action('Xác nhận lịch', 'confirm'), reason, action('Từ chối lịch', 'reject', true));
+      actions.append(action('Xác nhận lịch', 'confirm'));
+      const details = node('details', '', 'queue-details');
+      const form = node('form');
+      const reason = field('Lý do từ chối', 'reason', 'text');
+      const input = reason.querySelector('input');
+      input.maxLength = 500;
+      input.required = true;
+      const submit = button('Từ chối lịch', null, 'submit');
+      submit.className = 'button-danger';
+      form.append(reason, submit);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        void update('reject', { reason: input.value.trim() });
+      });
+      details.append(node('summary', 'Từ chối yêu cầu'), form);
+      panel.append(details);
     }
-    if (role === 'reception' && appointment.status === 'confirmed') panel.append(action('Tiếp nhận', 'check-in'));
-    if (role === 'doctor' && appointment.status === 'checked_in') panel.append(action('Bắt đầu khám', 'start'));
-    if (role === 'doctor' && appointment.status === 'in_progress') panel.append(action('Hoàn tất lượt khám', 'complete'));
+    if (role === 'reception' && appointment.status === 'confirmed') actions.append(action('Tiếp nhận', 'check-in'));
+    if (role === 'doctor' && appointment.status === 'checked_in') actions.append(action('Bắt đầu khám', 'start'));
+    if (role === 'doctor' && appointment.status === 'in_progress') actions.append(action('Hoàn tất lượt khám', 'complete'));
     if (role === 'doctor' && ['in_progress', 'completed'].includes(appointment.status)) {
-      const editor = node('div');
-      panel.append(button('Mở bệnh án', async () => {
+      const editor = node('div', '', 'encounter-editor');
+      actions.append(button('Mở bệnh án', async () => {
         try { await encounterEditor(editor, appointment); }
         catch (error) { editor.replaceChildren(announce(error.message)); }
-      }), editor);
+      }));
+      panel.append(editor);
     }
     return panel;
   }
@@ -132,6 +188,7 @@ function createQueue(root, role) {
   filter.addEventListener('submit', (event) => {
     event.preventDefault();
     page = 1;
+    feedback.textContent = '';
     void load();
   });
   void load();
@@ -143,7 +200,7 @@ export function initOperations(extra = {}) {
   const view = document.getElementById('operations-content');
   const desktop = document.body.dataset.surface === 'desktop';
   const mobile = document.body.dataset.surface === 'mobile';
-  const patientSections = document.querySelectorAll('.directory, .booking, .appointments, .patient-link');
+  const patientSections = document.querySelectorAll('.directory, .booking, .appointments');
 
   function sync() {
     const role = getCurrentUser()?.role;
@@ -160,18 +217,27 @@ export function initOperations(extra = {}) {
     }
 
     let revision = 0;
-    const tabs = { ...extra[role] };
-    if (role !== 'admin') tabs['Hàng đợi khám'] = (root) => createQueue(root, role);
-    async function open(name) {
+    const queue = role === 'doctor' ? 'Lịch được phân công' : 'Hàng đợi khám';
+    const tabs = role === 'admin' ? extra[role] : {
+      [queue]: (root) => createQueue(root, role),
+      ...extra[role],
+    };
+    const controls = Object.entries(tabs || {}).map(([name, render]) => {
+      const control = button(name, () => void open(control, render));
+      control.setAttribute('aria-pressed', 'false');
+      return [control, render];
+    });
+
+    async function open(selected, render) {
       const current = ++revision;
+      for (const [control] of controls) control.setAttribute('aria-pressed', String(control === selected));
       const content = node('div');
       view.replaceChildren(content);
-      try { await tabs[name](content); }
+      try { await render(content); }
       catch (error) { if (revision === current) content.replaceChildren(announce(error.message)); }
     }
-    const names = Object.keys(tabs);
-    nav.append(...names.map((name) => button(name, () => void open(name))));
-    if (names.length) void open(role !== 'admin' ? 'Hàng đợi khám' : names[0]);
+    nav.append(...controls.map(([control]) => control));
+    if (controls.length) void open(...controls[0]);
   }
 
   window.addEventListener('medhealth:auth-changed', sync);
