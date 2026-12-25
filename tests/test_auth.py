@@ -15,12 +15,12 @@ def test_register_login_and_logout_rotate_session(client, app):
     headers = csrf_headers(client)
     cookie_name = app.config['SESSION_COOKIE_NAME']
     guest = client.get_cookie(cookie_name).value
-    payload = {'full_name': '  Bệnh nhân Demo ', 'email': ' DEMO@example.com ', 'password': PASSWORD}
+    payload = {'full_name': '  Bệnh nhân Demo ', 'email': ' DEMO@example.com ', 'password': PASSWORD, 'password_confirmation': PASSWORD}
     assert client.post(PREFIX + '/register', json=payload).status_code == 403
 
     register = client.post(PREFIX + '/register', headers=headers, json=payload)
     assert register.status_code == 201
-    assert register.json['data']['user'] == {'id': 1, 'full_name': 'Bệnh nhân Demo', 'email': 'demo@example.com'}
+    assert register.json['data']['user'] == {'id': 1, 'full_name': 'Bệnh nhân Demo', 'email': 'demo@example.com', 'role': 'patient'}
     assert client.get(PREFIX + '/me').status_code == 401
     assert client.post(PREFIX + '/register', headers=headers, json=payload).status_code == 409
 

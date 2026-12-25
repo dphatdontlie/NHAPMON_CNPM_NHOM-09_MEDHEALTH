@@ -91,6 +91,7 @@ function render(root, registering = false, notice = '') {
     ...(registering ? [['full_name', 'Họ tên', 'text', 'name']] : []),
     ['email', 'Email', 'email', 'username'],
     ['password', 'Mật khẩu', 'password', registering ? 'new-password' : 'current-password'],
+    ...(registering ? [['password_confirmation', 'Xác nhận mật khẩu', 'password', 'new-password']] : []),
   ];
   const errors = new Map();
   for (const [name, title, type, autocomplete] of fields) {
@@ -102,8 +103,8 @@ function render(root, registering = false, notice = '') {
     input.type = type;
     input.required = true;
     input.autocomplete = autocomplete;
-    input.maxLength = { full_name: 100, email: 254, password: 128 }[name];
-    if (registering && name === 'password') input.minLength = 8;
+    input.maxLength = { full_name: 100, email: 254, password: 128, password_confirmation: 128 }[name];
+    if (registering && name.startsWith('password')) input.minLength = 8;
     const error = document.createElement('small');
     error.id = 'auth-error-' + name;
     error.className = 'field-error';

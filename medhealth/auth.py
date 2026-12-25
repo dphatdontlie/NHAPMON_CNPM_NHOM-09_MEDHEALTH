@@ -41,14 +41,14 @@ def _session():
 
 def _user(user_id):
     return get_db().execute(
-        '''SELECT u.id, u.full_name, u.email_normalized FROM users u
+        '''SELECT u.id, u.full_name, u.email_normalized, coalesce(acl.role, 'patient') AS role FROM users u
            LEFT JOIN account_access acl ON acl.user_id = u.id
            WHERE u.id = ? AND coalesce(acl.active, 1) = 1''', (user_id,),
     ).fetchone()
 
 
 def _public_user(row):
-    return {'id': row['id'], 'full_name': row['full_name'], 'email': row['email_normalized']}
+    return {'id': row['id'], 'full_name': row['full_name'], 'email': row['email_normalized'], 'role': row['role']}
 
 
 def require_user():
@@ -116,6 +116,8 @@ def _credentials(registering=False):
         fields['full_name'] = 'Nhập họ tên hợp lệ, tối đa 100 ký tự.'
     if isinstance(password, str) and any(0xD800 <= ord(char) <= 0xDFFF for char in password):
         fields['password'] = 'Mật khẩu chứa ký tự không hợp lệ.'
+    if registering and payload.get('password_confirmation') != password:
+        fields['password_confirmation'] = 'Xác nhận mật khẩu không khớp.'
     if fields:
         raise APIError(400, 'VALIDATION_ERROR', 'Kiểm tra thông tin đã nhập.', fields)
     return name, email, password
