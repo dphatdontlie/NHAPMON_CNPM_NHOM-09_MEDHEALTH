@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MedHealth · {{ 'Bàn nghiệp vụ' if surface == 'desktop' else 'Đặt lịch khám' }}</title>
-  <meta name="theme-color" content="#17372f">
+  <meta name="theme-color" content="#142b46">
   <link rel="icon" href="{{ url_for('static', filename='app-icon-192.png') }}">
   {% if surface in ('mobile', 'desktop') %}
   <link rel="manifest" href="{{ url_for('static', filename=surface ~ '.webmanifest') }}">
@@ -18,7 +18,7 @@
     <aside class="sidebar">
       <a class="brand" href="{{ url_for('index', surface=surface) }}">
         <img src="{{ url_for('static', filename='app-icon-192.png') }}" alt="" width="32" height="32">
-        <span>MedHealth</span>
+        <span>MedHealth<small class="brand-detail">Cổng khám ngoại trú</small></span>
       </a>
       <nav id="workspace-nav" class="side-nav" aria-label="Điều hướng chính">
         {% if surface == 'desktop' %}
@@ -30,6 +30,7 @@
         <a href="#auth-heading">Tài khoản</a>
         {% endif %}
       </nav>
+      <a id="patient-account" class="patient-account" href="#auth-heading">Đăng nhập</a>
       <p class="sidebar-note">Dữ liệu demo học phần</p>
     </aside>
 
@@ -44,10 +45,14 @@
 
       <main id="main-content" class="workspace">
         <div class="intro">
-          <div>
+          <div class="intro-content">
             <h1 id="workspace-title">{{ 'Bàn nghiệp vụ' if surface == 'desktop' else 'Đặt lịch khám' }}</h1>
             <p id="workspace-description">{{ 'Sử dụng tài khoản được cấp để mở bàn làm việc.' if surface == 'desktop' else 'Chọn bác sĩ, xem giờ còn chỗ và đặt lịch khám.' }}</p>
           </div>
+          {% if surface != 'desktop' %}
+          <img class="consultation-photo" src="{{ url_for('static', filename='outpatient-consultation.webp') }}"
+            width="1000" height="667" alt="">
+          {% endif %}
           <p id="global-status" class="status" role="status" aria-live="polite">Đang kết nối…</p>
         </div>
 
@@ -81,6 +86,7 @@
           <div id="operations-content"></div>
         </section>
       </main>
+      <footer class="patient-footer">MedHealth · Dữ liệu giả lập cho học phần</footer>
     </div>
   </div>
 </body>

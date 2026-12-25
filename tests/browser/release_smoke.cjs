@@ -80,6 +80,14 @@ async function smoke(browser, { port, first_slot: firstSlot }) {
   await startVisit.waitFor();
   assert.equal(await startVisit.isDisabled(), true);
   await assigned.getByText('Có thể bắt đầu khi đến giờ hẹn.').waitFor();
+  await doctorPage.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('pending');
+  await doctorPage.getByRole('button', { name: 'Lọc lịch khám', exact: true }).click();
+  await doctorPage.getByText('Không có lịch trong khoảng đã chọn.', { exact: true }).waitFor();
+  assert.equal(await assigned.count(), 0);
+  await doctorPage.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('checked_in');
+  await doctorPage.getByRole('button', { name: 'Lọc lịch khám', exact: true }).click();
+  await assigned.getByText('Đã tiếp nhận', { exact: true }).waitFor();
+
   assert.equal(await doctorPage.getByRole('button', { name: 'Tiếp nhận', exact: true }).count(), 0);
   assert.equal(await doctorPage.locator('.directory').isVisible(), false);
 
@@ -141,7 +149,7 @@ async function smoke(browser, { port, first_slot: firstSlot }) {
   assert.equal(expired.status(), 401);
 
   assert.deepEqual(errors, []);
-  console.log('PASS: Mobile placed, Desktop confirmed and checked in, Web and Mobile read the same appointment. Network replay, four roles, manifests, workers and 360/768/1280 widths passed.');
+  console.log('PASS: Mobile placed, Desktop confirmed and checked in, Web and Mobile read the same appointment. Network replay, four roles, clinical status filters, manifests, workers and 360/768/1280 widths passed.');
 }
 
 async function main() {

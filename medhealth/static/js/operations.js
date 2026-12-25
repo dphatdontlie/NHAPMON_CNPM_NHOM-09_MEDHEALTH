@@ -1,5 +1,5 @@
 import { apiFetch, getCurrentUser } from './auth.js';
-import { announce, button, field, handleForm, localTime, node } from './workspace-ui.js';
+import { announce, button, field, handleForm, node, selectField } from './workspace-ui.js';
 
 export const labels = {
   pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', checked_in: 'Đã tiếp nhận',
@@ -74,6 +74,12 @@ function createQueue(root, role) {
   const filter = node('form', '', 'queue-filter');
   const day = field('Ngày khám', 'date', 'date');
   const dayInput = day.querySelector('input');
+  const stateFilter = selectField('Trạng thái', 'status', [
+    ['', 'Tất cả trạng thái'],
+    ...Object.entries(labels),
+  ]);
+  const stateSelect = stateFilter.querySelector('select');
+  stateSelect.setAttribute('aria-label', 'Trạng thái');
   const filters = node('div', '', 'filter-actions');
   const summary = announce();
   const items = node('div', '', 'queue-list');
@@ -87,13 +93,14 @@ function createQueue(root, role) {
   pagination.setAttribute('aria-label', 'Phân trang lịch khám');
   let requestNumber = 0;
   let page = 1;
-  filters.append(button('Lọc theo ngày', null, 'submit'), button('Tất cả ngày', () => {
+  filters.append(button('Lọc lịch khám', null, 'submit'), button('Xóa bộ lọc', () => {
     dayInput.value = '';
+    stateSelect.value = '';
     page = 1;
     feedback.textContent = '';
     void load();
   }));
-  filter.append(day, filters);
+  filter.append(day, stateFilter, filters);
   root.append(filter, feedback, summary, columnHeadings, items, pagination);
 
   async function load(focusId) {
@@ -105,6 +112,7 @@ function createQueue(root, role) {
     pagination.replaceChildren();
     const params = new URLSearchParams({ page });
     if (dayInput.value) params.set('date', dayInput.value);
+    if (stateSelect.value) params.set('status', stateSelect.value);
     try {
       const data = await apiFetch('/' + role + '/appointments?' + params);
       if (request !== requestNumber) return;
@@ -136,8 +144,9 @@ function createQueue(root, role) {
     const identity = node('div');
     const name = node('h3', appointment.patient_name);
     name.tabIndex = -1;
-    identity.append(name, node('p', appointment.doctor_name, 'secondary-text'),
-      node('p', appointment.reason), node('p', appointment.code, 'queue-code'));
+    identity.append(name);
+    if (role === 'reception') identity.append(node('p', appointment.doctor_name, 'secondary-text'));
+    identity.append(node('p', appointment.reason), node('p', appointment.code, 'queue-code'));
     const actions = node('div', '', 'queue-item-actions');
     const status = node('p', labels[appointment.status] || appointment.status, 'appointment-status');
     status.dataset.state = appointment.status;
