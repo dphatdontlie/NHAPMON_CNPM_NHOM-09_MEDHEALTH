@@ -1,6 +1,7 @@
 import { initAuth } from './auth.js';
 import { initDirectory } from './directory.js';
 import { initBooking } from './booking.js';
+import { initOperations } from './operations.js';
 import { initPatientTools } from './patient.js';
 import { setGlobalStatus } from './ui.js';
 
@@ -18,6 +19,7 @@ async function bootstrap() {
     Promise.resolve().then(initDirectory),
     Promise.resolve().then(initBooking),
     Promise.resolve().then(initPatientTools),
+    Promise.resolve().then(() => initOperations()),
   ]);
   if (results.some((result) => result.status === 'rejected')) {
     setGlobalStatus('Có phần chưa tải được. Vui lòng tải lại trang.', 'error');

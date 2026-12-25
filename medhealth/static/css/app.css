@@ -73,3 +73,6 @@ button:disabled { color: #506562; border-color: var(--border); background: #edf3
 
 .tools { grid-column: 1 / -1; }
 .tools nav { margin-bottom: .9rem; }
+
+[hidden] { display: none !important; }
+body[data-surface=desktop] .workspace { grid-template-areas: "intro intro" "account account"; grid-template-rows: auto; }
