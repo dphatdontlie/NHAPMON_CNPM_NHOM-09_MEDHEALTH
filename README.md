@@ -7,6 +7,32 @@ Bản demo học phần dùng Flask, SQLite và một API cho Web, Mobile PWA c�
 - [Kịch bản demo](docs/demo-walkthrough.md)
 - [Thiết kế gốc](docs/architecture.md) và [hợp đồng API dự kiến](docs/api-plan.md)
 
+## Thành viên nhóm 09
+
+| Họ và tên | Mã sinh viên | GitHub |
+| --- | --- | --- |
+| Trần Đức Hoàng Hải | 25S1080046 | `tranduchoanghai2007-creator` |
+| Nguyễn Hữu Huy | 25S1080019 | `nhh18032004nh-afk` |
+| Hoàng Thị Diễm Hương | 25S1020044 | `htdhuong` |
+| Trương Quốc Thái | 25S1080034 | `kingthebest0112-hash` |
+| Nguyễn Đăng Phát | 25S1080030 | `dphatdontlie` |
+
+Danh sách họ tên và mã sinh viên lấy từ [README nhóm trong PR #6](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/6/files).
+
+## Phân công và đóng góp
+
+Cột phân công ghi phạm vi theo Jira. Cột đóng góp dẫn tới commit hoặc PR có tác giả tương ứng. Tên nhánh và Assignee chỉ thể hiện phạm vi phụ trách.
+
+| Thành viên | Phân công theo Jira | Đóng góp có bằng chứng GitHub |
+| --- | --- | --- |
+| Hải | Thiết lập repo và CI ([SCRUM-17](https://medhealth-app.atlassian.net/browse/SCRUM-17)), tìm bác sĩ và lịch cá nhân ([SCRUM-6](https://medhealth-app.atlassian.net/browse/SCRUM-6), [SCRUM-24](https://medhealth-app.atlassian.net/browse/SCRUM-24)). | Tài liệu setup, quy trình đóng góp và cấu hình repo trong [commit cf91718](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/commit/cf91718). Commit dựng Flask và SQLite [f1e398d](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/commit/f1e398d) thuộc [PR #11 đang mở](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/11). |
+| Huy | Kiến trúc, ERD và API ([SCRUM-16](https://medhealth-app.atlassian.net/browse/SCRUM-16)), tiếp nhận và quản trị tài khoản ([SCRUM-26](https://medhealth-app.atlassian.net/browse/SCRUM-26), [SCRUM-38](https://medhealth-app.atlassian.net/browse/SCRUM-38)). | Tài liệu kiến trúc, ERD và hợp đồng API trong [PR #8 đã merge](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/8). |
+| Hương | Wireframe và ca kiểm thử ([SCRUM-54](https://medhealth-app.atlassian.net/browse/SCRUM-54)), tài khoản và luồng Mobile ([SCRUM-1](https://medhealth-app.atlassian.net/browse/SCRUM-1), [SCRUM-5](https://medhealth-app.atlassian.net/browse/SCRUM-5), [SCRUM-41](https://medhealth-app.atlassian.net/browse/SCRUM-41), [SCRUM-42](https://medhealth-app.atlassian.net/browse/SCRUM-42)). | Năm wireframe và bảng test case trong [PR #9 đang mở](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/9). |
+| Thái | Yêu cầu, use case ([SCRUM-15](https://medhealth-app.atlassian.net/browse/SCRUM-15)), đặt lịch và màn hình bác sĩ ([SCRUM-23](https://medhealth-app.atlassian.net/browse/SCRUM-23), [SCRUM-27](https://medhealth-app.atlassian.net/browse/SCRUM-27)). | Tài liệu yêu cầu và sơ đồ use case trong [PR #7 đã merge](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pull/7). |
+| Đăng | Điều phối backlog ([SCRUM-53](https://medhealth-app.atlassian.net/browse/SCRUM-53)), phân quyền và kiểm thử đồng bộ ([SCRUM-18](https://medhealth-app.atlassian.net/browse/SCRUM-18), [SCRUM-46](https://medhealth-app.atlassian.net/browse/SCRUM-46)). | Tài liệu review backlog trong [commit 40f9a2d](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/commit/40f9a2d). Tài khoản nhóm trưởng mở các [PR triển khai và tích hợp #12–#19](https://github.com/dphatdontlie/NHAPMON_CNPM_NHOM-09_MEDHEALTH/pulls?q=is%3Apr+is%3Amerged), có hỗ trợ AI. |
+
+Xem [bảng lộ trình Jira](docs/roadmap-jira.md) để đối chiếu đủ 44 ticket. Các PR #13–#19 mang tác giả GitHub `dphatdontlie` và ghi nhận phạm vi triển khai có AI hỗ trợ.
+
 ## Mở nhanh bản demo trên Windows
 
 Giải nén toàn bộ bản source rồi chạy `Start-MedHealth.cmd`. Lần đầu cần Python 3.11 trở lên và kết nối để cài thư viện. Script tạo riêng cơ sở dữ liệu mẫu, mở Web bằng trình duyệt mặc định và in địa chỉ cho Mobile và Desktop. Giữ cửa sổ terminal mở trong lúc sử dụng.
