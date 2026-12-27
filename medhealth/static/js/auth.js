@@ -59,7 +59,7 @@ export async function apiFetch(path, options = {}) {
   return data;
 }
 
-function render(root, registering = false, notice = '') {
+function render(root, registering = false, notice = '', email = '') {
   root.replaceChildren();
   const status = document.createElement('p');
   status.className = 'status';
@@ -106,6 +106,7 @@ function render(root, registering = false, notice = '') {
     input.type = type;
     input.required = true;
     input.autocomplete = autocomplete;
+    if (name === 'email') input.value = email;
     input.maxLength = { full_name: 100, email: 254, password: 128, password_confirmation: 128 }[name];
     if (registering && name.startsWith('password')) input.minLength = 8;
     const error = document.createElement('small');
@@ -124,7 +125,7 @@ function render(root, registering = false, notice = '') {
   toggle.className = 'button-secondary';
   toggle.textContent = registering ? 'Đã có tài khoản' : 'Tạo tài khoản';
   toggle.addEventListener('click', () => {
-    render(root, !registering);
+    render(root, !registering, '', form.elements.email.value);
     root.querySelector('input').focus();
   });
   form.append(submit, toggle);
@@ -138,14 +139,15 @@ function render(root, registering = false, notice = '') {
       input.removeAttribute('aria-invalid');
       error.textContent = '';
     }
+    const values = Object.fromEntries(new FormData(form));
     try {
       await apiFetch(registering ? '/auth/register' : '/auth/login', {
         method: 'POST',
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify(values),
       });
       if (registering) {
-        render(root, false, 'Đã tạo tài khoản. Bạn có thể đăng nhập.');
-        root.querySelector('input').focus();
+        render(root, false, 'Đã tạo tài khoản. Bạn có thể đăng nhập.', values.email.trim());
+        root.querySelector('input[name="password"]').focus();
       }
     } catch (failure) {
       status.textContent = failure.message;
