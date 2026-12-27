@@ -208,6 +208,16 @@ function renderMine() {
     appointmentsRoot.append(retry);
     return;
   }
+  const refresh = element('button', 'Làm mới lịch hẹn', 'button-secondary');
+  refresh.type = 'button';
+  refresh.disabled = state.cancelling !== null;
+  refresh.addEventListener('click', async () => {
+    const epoch = state.epoch;
+    await loadMine();
+    if (epoch === state.epoch) appointmentsRoot.querySelector('[data-refresh-appointments]')?.focus();
+  });
+  refresh.dataset.refreshAppointments = '';
+  appointmentsRoot.append(refresh);
   if (!state.items.length) appointmentsRoot.append(element('p', 'Chưa có lịch hẹn trên trang này.', 'empty-state'));
   for (const appointment of state.items) {
     const card = element('article', undefined, 'card');
